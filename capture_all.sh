@@ -43,7 +43,7 @@ shot_rect() {
   screencapture -x -R"${x1},${y1},$((x2-x1)),$((y2-y1))" "$OUT/$path" >>"$LOG" 2>&1 || echo "RECTFAIL $path $geom"
 }
 front_geom() {
-  osascript -e "tell application \"System Events\" to tell process \"$1\" to tell front window to return ((item 1 of position) as text) & \",\" & ((item 2 of position) as text) & \",\" & ((item 1 of size) as text) & \",\" & ((item 2 of size) as text)" 2>>"$LOG"
+  osascript -e "tell application \"System Events\" to tell process \"$1\" to tell front window to return (item 1 of position) & \",\" & (item 2 of position) & \",\" & (item 1 of size) & \",\" & (item 2 of size)" 2>>"$LOG"
 }
 shot_front() {
   local path="$1" proc="${2:-Finder}" pad="${3:-16}" g

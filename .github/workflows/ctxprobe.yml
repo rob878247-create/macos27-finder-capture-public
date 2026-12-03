@@ -1,0 +1,41 @@
+name: ctxprobe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile mouse helper
+        run: |
+          xcrun swiftc -O uiclick.swift -o uiclick
+          chmod +x ctxprobe.applescript
+          ./uiclick move 10 10 || true
+      - name: Prepare Finder demo window
+        run: |
+          mkdir -p "$HOME/FinderCaptureDemo/Projects" "$HOME/FinderCaptureDemo/Archive"
+          printf 'probe\n' > "$HOME/FinderCaptureDemo/Notes.txt"
+          open "$HOME/FinderCaptureDemo"
+          sleep 2
+          osascript -e 'tell application "Finder" to set bounds of front window to {100, 90, 720, 620}'
+          osascript -e 'tell application "Finder" to activate'
+          sleep 1
+          screencapture -x before.png
+      - name: Probe context menu
+        run: |
+          mkdir -p probe
+          osascript ctxprobe.applescript "$PWD/probe" "$PWD/uiclick" || true
+          screencapture -x probe/z_after.png || true
+          ls -la probe
+      - name: Upload probe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ctxprobe-${{ github.run_number }}
+          path: |
+            probe
+            before.png
+          if-no-files-found: warn
