@@ -7,7 +7,7 @@ THEME="${THEME:-light}"
 OUT="$ROOT/out/$THEME"
 META="$OUT/_meta"
 LOG="$META/context.log"
-mkdir -p "$OUT/02_Context" "$META"
+mkdir -p "$OUT/01_MenuBar" "$OUT/02_Context" "$META"
 exec > >(tee -a "$LOG") 2>&1
 
 echo "=== CTX START $(date -u) theme=$THEME ==="
@@ -143,6 +143,7 @@ rclick "$R1X" "$R1Y"; ctx "Folder_Tags" "Tags"
 rclick "$R3X" "$R3Y"; ctx "File" "Open With"
 rclick "$R3X" "$R3Y"; ctx "File_Share" "Share"
 rclick "$R3X" "$R3Y"; ctx "File_Quick_Actions" "Quick Actions"
+rclick "$R3X" "$R3Y"; ctx "File_Services" "Services"
 rclick "$R3X" "$R3Y"; ctx "File_Tags" "Tags"
 
 echo "=== MULTIPLE ==="
@@ -165,6 +166,35 @@ osascript -e 'tell application "Finder" to open trash' >>"$LOG" 2>&1
 sleep 1.2
 rclick $((WX+WW-200)) $((WY+WH-150)); ctx "Trash_Window"
 osascript -e 'tell application "Finder" to close every window' >>"$LOG" 2>&1
+
+echo "=== VIEW-SPECIFIC CONTEXTS ==="
+open "$HOME/FinderCaptureDemo" >>"$LOG" 2>&1
+sleep 1.5
+osascript -e "tell application \"Finder\" to set bounds of front window to {$WX, $WY, $((WX+WW)), $((WY+WH))}" >>"$LOG" 2>&1
+osascript -e 'tell application "Finder" to activate' >>"$LOG" 2>&1
+sleep 0.8
+for v in 1 2 3 4; do
+  osascript -e "tell application \"System Events\" to keystroke \"$v\" using command down" >>"$LOG" 2>&1
+  sleep 1.0
+  case $v in
+    1) vn="Icon_View";;
+    2) vn="List_View";;
+    3) vn="Column_View";;
+    4) vn="Gallery_View";;
+  esac
+  rclick $((WX+WW-70)) $((WY+WH-70)); ctx "$vn" "Sort By"
+done
+osascript -e 'tell application "System Events" to keystroke "2" using command down' >>"$LOG" 2>&1
+sleep 0.6
+
+echo "=== NO-WINDOW MENUS ==="
+osascript -e 'tell application "Finder" to close every window' >>"$LOG" 2>&1
+sleep 1.2
+for m in File Edit View Window Help; do
+  esc; sleep 0.3
+  osascript "$ROOT/menu_capture.applescript" "$m" "$OUT/01_MenuBar/NoWindow_$m" normal "$SW" "$SH" >>"$META/menus.txt" 2>&1
+  echo "menu NoWindow $m done"
+done
 
 echo "=== DOCK ==="
 defaults write com.apple.dock autohide -bool false >>"$LOG" 2>&1
