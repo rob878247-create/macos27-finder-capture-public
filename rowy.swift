@@ -40,7 +40,7 @@ for y in 0..<h {
         }
     }
     // Menu rows highlight from the left edge; skip accent buttons on the right.
-    counts[y] = (first >= 0 && first < 110 && n >= 40) ? n : 0
+    counts[y] = (first >= 0 && first < 110 && n >= 100) ? n : 0
 }
 
 // Longest contiguous run of highlighted rows.
@@ -54,7 +54,7 @@ for y in 0..<h {
         curStart = -1
     }
 }
-if bestStart < 0 {
+if bestStart < 0 || bestLen < 10 {
     print("")
     exit(0)
 }
