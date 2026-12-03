@@ -26,11 +26,13 @@ switch mode {
 case "move":
     CGWarpMouseCursorPosition(point)
     usleep(150_000)
-case "click", "dblclick", "cmdclick", "right":
+case "click", "dblclick", "cmdclick", "ctrlclick", "right":
     let button: CGMouseButton = (mode == "right") ? .right : .left
     let downType: CGEventType = (mode == "right") ? .rightMouseDown : .leftMouseDown
     let upType: CGEventType = (mode == "right") ? .rightMouseUp : .leftMouseUp
-    let flags: CGEventFlags = (mode == "cmdclick") ? .maskCommand : []
+    var flags: CGEventFlags = []
+    if mode == "cmdclick" { flags = .maskCommand }
+    if mode == "ctrlclick" { flags = .maskControl }
     post(.mouseMoved, point, .left, flags)
     usleep(120_000)
     post(downType, point, button, flags)

@@ -8,7 +8,8 @@ on run argv
 	tell application "System Events"
 		set res to res & "== PROCESSES ==" & linefeed
 		try
-			set res to res & my joinList(name of every process, ", ") & linefeed
+			set pn to my joinList(name of every process, ", ")
+		set res to res & pn & linefeed
 		end try
 		set res to res & "== CONTROL CENTER ==" & linefeed
 		try
@@ -16,7 +17,8 @@ on run argv
 		end try
 		try
 			set res to res & "cc uielements=" & (count of UI elements of process "ControlCenter") & linefeed
-			set res to res & my dumpKids(process "ControlCenter", "  ", 0, 3) & linefeed
+			set ccTree to my dumpKids(process "ControlCenter", "  ", 0, 3)
+			set res to res & ccTree & linefeed
 		end try
 		set res to res & "== FINDER WINDOWS ==" & linefeed
 		tell process "Finder"
@@ -53,8 +55,10 @@ on run argv
 	tell application "System Events"
 		tell process "Finder"
 			set res to res & "== A: CGEvent right ==" & linefeed
-			set res to res & my probeMenus() & linefeed
-			set res to res & my dumpKids(process "Finder", "  ", 0, 4) & linefeed
+			set pm to my probeMenus()
+			set res to res & pm & linefeed
+			set ft to my dumpKids(process "Finder", "  ", 0, 4)
+			set res to res & ft & linefeed
 		end tell
 	end tell
 	tell application "System Events" to key code 53
@@ -71,14 +75,18 @@ on run argv
 				if el is missing value then
 					set res to res & "no element at point" & linefeed
 				else
-					set res to res & "elem role=" & (role of el) & " desc=" & my safeText(description of el) & linefeed
-					set res to res & "actions=" & my joinList(name of every action of el, ",") & linefeed
+					set dsc to my safeText(description of el)
+					set res to res & "elem role=" & (role of el) & " desc=" & dsc & linefeed
+					set actNames to my joinList(name of every action of el, ",")
+					set res to res & "actions=" & actNames & linefeed
 					perform action "AXShowMenu" of el
 					delay 1.6
 					set shotN to shotN + 1
 					do shell script "screencapture -x " & quoted form of (outDir & "/B_axshowmenu.png")
-					set res to res & my probeMenus() & linefeed
-					set res to res & my dumpKids(process "Finder", "  ", 0, 4) & linefeed
+					set pm to my probeMenus()
+					set res to res & pm & linefeed
+					set ft to my dumpKids(process "Finder", "  ", 0, 4)
+					set res to res & ft & linefeed
 				end if
 			on error e
 				set res to res & "B ERR " & e & linefeed
@@ -90,18 +98,17 @@ on run argv
 	tell application "System Events" to key code 53
 	delay 0.6
 
-	-- C: control-click through System Events
-	set res to res & "== C: SE ctrl-click ==" & linefeed
+	-- C: control-click through CGEvent
+	set res to res & "== C: CGEvent ctrl-click ==" & linefeed
 	try
-		tell application "System Events"
-			click at {cx, cy} using {control down}
-		end tell
+		do shell script (item 2 of argv) & " ctrlclick " & cx & " " & cy
 		delay 1.6
 		set shotN to shotN + 1
-		do shell script "screencapture -x " & quoted form of (outDir & "/C_se_ctrlclick.png")
+		do shell script "screencapture -x " & quoted form of (outDir & "/C_cgevent_ctrlclick.png")
 		tell application "System Events"
 			tell process "Finder"
-				set res to res & my probeMenus() & linefeed
+				set pm to my probeMenus()
+			set res to res & pm & linefeed
 			end tell
 		end tell
 	on error e
@@ -123,7 +130,9 @@ on probeMenus()
 				repeat with mi from 1 to (count of menus)
 					set m to menu mi
 					set res to res & " menu " & mi & " items=" & (count of menu items of m) & linefeed
-					set res to res & "  pos=" & my safeText(position of m) & " size=" & my safeText(size of m) & linefeed
+					set ps to my safeText(position of m)
+					set sz to my safeText(size of m)
+					set res to res & "  pos=" & ps & " size=" & sz & linefeed
 				end repeat
 			end try
 			try
@@ -175,7 +184,8 @@ on dumpKids(root, prefix, depth, maxDepth)
 				end try
 				if d is missing value then set d to ""
 				set res to res & prefix & r & " [" & d & "]" & linefeed
-				set res to res & my dumpKids(k, prefix & "  ", depth + 1, maxDepth)
+				set kidText to my dumpKids(k, prefix & "  ", depth + 1, maxDepth)
+				set res to res & kidText
 			end try
 		end repeat
 	end tell
