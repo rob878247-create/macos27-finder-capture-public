@@ -25,6 +25,7 @@ func post(_ type: CGEventType, _ pt: CGPoint, _ button: CGMouseButton, _ flags: 
 switch mode {
 case "move":
     CGWarpMouseCursorPosition(point)
+    post(.mouseMoved, point, .left)
     usleep(150_000)
 case "click", "dblclick", "cmdclick", "ctrlclick", "right":
     let button: CGMouseButton = (mode == "right") ? .right : .left
