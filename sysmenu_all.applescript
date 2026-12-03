@@ -1,5 +1,5 @@
--- Capture every menu bar extra menu of one process (ControlCenter, Spotlight, Siri).
--- Usage: osascript sysmenu_all.applescript <processName> <outDir>
+-- Capture every menu bar extra menu of one process (ControlCenter, SystemUIServer, Spotlight, Siri).
+-- Usage: osascript sysmenu_all.applescript <processName> <outDir> [screenW] [screenH]
 on run argv
 	set procName to item 1 of argv
 	set outDir to item 2 of argv
@@ -8,38 +8,50 @@ on run argv
 	if (count of argv) > 2 then set sw to (item 3 of argv) as integer
 	if (count of argv) > 3 then set sh to (item 4 of argv) as integer
 	set logLines to {}
-	with timeout of 45 seconds
+	with timeout of 40 seconds
 	tell application "System Events"
+		if not (exists process procName) then
+			return "NOPROC " & procName
+		end if
 		tell process procName
-			set n to count of menu bar items of menu bar 1
-			repeat with i from 1 to n
-				set mi to menu bar item i of menu bar 1
-				set nm to ""
-				try
-					set nm to name of mi
-				end try
-				if nm is "" then set nm to "item" & i
-				try
-					click mi
-					delay 1.0
-					set m to menu 1 of mi
-					set p to position of m
-					set s to size of m
-					set outBase to outDir & "/" & my sanitize(procName & "_" & nm)
-					my shotRect(outBase & ".png", p, s, 18, sw, sh)
-					do shell script "screencapture -x " & quoted form of (outBase & "_full.png")
-					set end of logLines to "SYS " & procName & " :: " & nm & " pos=" & (p as text) & " size=" & (s as text)
-					key code 53
-				on error errMsg
-					set end of logLines to "SYSFAIL " & procName & " :: " & nm & " :: " & errMsg
+			set nBars to count of menu bars
+			set end of logLines to "BARS " & procName & " = " & (nBars as text)
+			repeat with b from 1 to nBars
+				set mb to menu bar b
+				set n to count of menu bar items of mb
+				repeat with i from 1 to n
+					set mi to menu bar item i of mb
+					set nm to ""
 					try
-						do shell script "screencapture -x " & quoted form of (outDir & "/" & my sanitize(procName & "_" & nm) & "_full.png")
+						set nm to name of mi
 					end try
+					if nm is "" then set nm to "item" & i
+					set outBase to outDir & "/" & my sanitize(procName & "_bar" & b & "_" & nm)
 					try
+						click mi
+						delay 1.0
+						try
+							set m to menu 1 of mi
+							set p to position of m
+							set s to size of m
+							my shotRect(outBase & ".png", p, s, 18, sw, sh)
+							set end of logLines to "SYS " & procName & " :: " & nm & " pos=" & (p as text) & " size=" & (s as text)
+						on error
+							set end of logLines to "SYSWIN " & procName & " :: " & nm
+						end try
+						do shell script "screencapture -x " & quoted form of (outBase & "_full.png")
 						key code 53
+					on error errMsg
+						set end of logLines to "SYSFAIL " & procName & " :: " & nm & " :: " & errMsg
+						try
+							do shell script "screencapture -x " & quoted form of outBase & "_full.png"
+						end try
+						try
+							key code 53
+						end try
 					end try
-				end try
-				delay 0.3
+					delay 0.3
+				end repeat
 			end repeat
 		end tell
 	end tell

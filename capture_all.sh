@@ -36,7 +36,7 @@ shot_rect() {
   screencapture -x -R"${x1},${y1},$((x2-x1)),$((y2-y1))" "$OUT/$path" >>"$LOG" 2>&1 || echo "RECTFAIL $path $geom"
 }
 front_geom() {
-  osascript -e "tell application \"System Events\" to tell process \"$1\" to tell front window to return (item 1 of position) & \",\" & (item 2 of position) & \",\" & (item 1 of size) & \",\" & (item 2 of size)" 2>/dev/null
+  osascript -e "tell application \"System Events\" to tell process \"$1\" to tell front window to return ((item 1 of position) as text) & \",\" & ((item 2 of position) as text) & \",\" & ((item 1 of size) as text) & \",\" & ((item 2 of size) as text)" 2>>"$LOG"
 }
 shot_front() {
   local path="$1" proc="${2:-Finder}" pad="${3:-16}" g
@@ -219,8 +219,10 @@ uiclick click $((WX+WW-300)) $((WY+WH-120))
 
 ctx() {
   local name="$1" sub="${2:-}"
-  sleep 0.9
-  osascript "$ROOT/context_capture.applescript" "$OUT/02_Context/$name" "$sub" "$SW" "$SH" "$ROOT/uiclick" >>"$META/context.log" 2>&1
+  sleep 0.7
+  "$ROOT/uiclick" move 5 5 >>"$LOG" 2>&1
+  sleep 0.3
+  osascript "$ROOT/context_capture.applescript" "$OUT/02_Context/$name" "$sub" "$SW" "$SH" >>"$META/context.log" 2>&1
   sleep 0.3
 }
 
@@ -503,7 +505,7 @@ sleep 0.5
 
 # ---------- 11 system menu extras ----------
 echo "=== SYSTEM MENUS ==="
-for p in ControlCenter Spotlight Siri; do
+for p in ControlCenter SystemUIServer Spotlight Siri; do
   if pgrep -x "$p" >/dev/null 2>&1; then
     osascript "$ROOT/sysmenu_all.applescript" "$p" "$OUT/06_SystemMenus" "$SW" "$SH" >>"$META/sysmenus.txt" 2>&1
     echo "sysmenu $p done"
