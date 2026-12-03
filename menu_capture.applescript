@@ -14,13 +14,20 @@ on run argv
 			delay 0.4
 			key code 53
 			delay 0.4
-			click menu bar item menuName of menu bar 1
+			set mbi to missing value
+			try
+				set mbi to menu bar item menuName of menu bar 1
+			on error
+				if menuName is "Apple" then set mbi to menu bar item 1 of menu bar 1
+			end try
+			if mbi is missing value then error "menu bar item not found: " & menuName
+			click mbi
 			delay 1.1
 			if optFlag then
 				key down option
 				delay 0.9
 			end if
-			set m to menu 1 of menu bar item menuName of menu bar 1
+			set m to menu 1 of mbi
 			set p to position of m
 			set s to size of m
 			my shotRect(outBase & ".png", p, s, 18)
@@ -54,15 +61,15 @@ on run argv
 			repeat with subName in subs
 				set subText to subName as text
 				try
-					click menu bar item menuName of menu bar 1
+					click mbi
 					delay 1.0
 					if optFlag then
 						key down option
 						delay 0.7
 					end if
-					click menu item subText of menu 1 of menu bar item menuName of menu bar 1
+					click menu item subText of menu 1 of mbi
 					delay 1.4
-					set sm to menu 1 of menu item subText of menu 1 of menu bar item menuName of menu bar 1
+					set sm to menu 1 of menu item subText of menu 1 of mbi
 					set p2 to position of sm
 					set s2 to size of sm
 					set ux1 to my min2(item 1 of p, item 1 of p2)
