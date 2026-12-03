@@ -21,6 +21,7 @@ on:
         options:
           - static
           - ctx
+          - fix
           - anim
       theme:
         description: "Appearance"
@@ -45,7 +46,7 @@ jobs:
           xcrun swiftc -O rowy.swift -o rowy
           xcrun swiftc -O itemrows.swift -o itemrows
           if [ "${{ inputs.mode }}" = "anim" ]; then xcrun swiftc -O vidframes.swift -o vidframes; fi
-          chmod +x capture_all.sh capture_ctx.sh capture_anim.sh
+          chmod +x capture_all.sh capture_ctx.sh capture_fix.sh capture_anim.sh
           ./uiclick move 10 10 || true
       - name: Capture Finder UI (static)
         if: inputs.mode == 'static'
@@ -57,6 +58,11 @@ jobs:
         env:
           THEME: ${{ inputs.theme }}
         run: ./capture_ctx.sh
+      - name: Capture targeted fixes
+        if: inputs.mode == 'fix'
+        env:
+          THEME: ${{ inputs.theme }}
+        run: ./capture_fix.sh
       - name: Capture Finder animations
         if: inputs.mode == 'anim'
         env:
