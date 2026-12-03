@@ -1,0 +1,18 @@
+name: xcode-labels
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [xcode-27-xlarge, xcode-27-arm64, macos-27-arm64, macos-27-xlarge]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - name: Which OS
+        run: |
+          sw_vers
+          uname -m
