@@ -122,7 +122,8 @@ on shotXY(outPath, x, y, w, h, pad, sw, sh)
 	if y2 > sh then set y2 to sh
 	set rw to x2 - x1
 	set rh to y2 - y1
-	set cmd to "screencapture -x -R" & quoted form of (x1 & "," & y1 & "," & rw & "," & rh) & " " & quoted form of outPath
+	set geom to (x1 as text) & "," & (y1 as text) & "," & (rw as text) & "," & (rh as text)
+	set cmd to "screencapture -x -R" & quoted form of geom & " " & quoted form of outPath
 	do shell script cmd
 end shotXY
 

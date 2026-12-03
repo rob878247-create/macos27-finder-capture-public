@@ -21,9 +21,20 @@ on run argv
 			set p to position of m
 			set s to size of m
 			if subName is not "" then
-				click menu item subName of m
-				delay 1.0
-				set sm to menu 1 of menu item subName of m
+				set clicker to ""
+				if (count of argv) > 4 then set clicker to item 5 of argv
+				set mi to menu item subName of m
+				if clicker is not "" then
+					set ip to position of mi
+					set isz to size of mi
+					set cx to ((item 1 of ip) + ((item 1 of isz) / 2)) as integer
+					set cy to ((item 2 of ip) + ((item 2 of isz) / 2)) as integer
+					do shell script quoted form of clicker & " move " & (cx as text) & " " & (cy as text)
+				else
+					click mi
+				end if
+				delay 1.2
+				set sm to menu 1 of mi
 				set p2 to position of sm
 				set s2 to size of sm
 				set ux1 to my min2(item 1 of p, item 1 of p2)
@@ -57,7 +68,8 @@ on shotXY(outPath, x, y, w, h, pad, sw, sh)
 	if y2 > sh then set y2 to sh
 	set rw to x2 - x1
 	set rh to y2 - y1
-	set cmd to "screencapture -x -R" & quoted form of (x1 & "," & y1 & "," & rw & "," & rh) & " " & quoted form of outPath
+	set geom to (x1 as text) & "," & (y1 as text) & "," & (rw as text) & "," & (rh as text)
+	set cmd to "screencapture -x -R" & quoted form of geom & " " & quoted form of outPath
 	do shell script cmd
 end shotXY
 

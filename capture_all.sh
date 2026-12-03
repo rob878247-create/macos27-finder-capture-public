@@ -71,7 +71,22 @@ click_toolbar() {
 tell application "System Events"
   tell process "Finder"
     set frontmost to true
-    click button "$1" of toolbar 1 of front window
+    delay 0.2
+    try
+      click button "$1" of toolbar 1 of front window
+    on error
+      try
+        click menu button "$1" of toolbar 1 of front window
+      on error
+        try
+          click (first button of toolbar 1 of front window whose description is "$1")
+        on error
+          try
+            click (first menu button of toolbar 1 of front window whose description is "$1")
+          end try
+        end try
+      end try
+    end try
   end tell
 end tell
 APPLESCRIPT
@@ -197,7 +212,7 @@ uiclick click $((WX+WW-300)) $((WY+WH-120))
 ctx() {
   local name="$1" sub="${2:-}"
   sleep 0.9
-  osascript "$ROOT/context_capture.applescript" "$OUT/02_Context/$name" "$sub" "$SW" "$SH" >>"$META/context.log" 2>&1
+  osascript "$ROOT/context_capture.applescript" "$OUT/02_Context/$name" "$sub" "$SW" "$SH" "$ROOT/uiclick" >>"$META/context.log" 2>&1
   sleep 0.3
 }
 

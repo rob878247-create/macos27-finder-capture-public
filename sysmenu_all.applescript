@@ -58,7 +58,8 @@ on shotXY(outPath, x, y, w, h, pad, sw, sh)
 	if y1 < 0 then set y1 to 0
 	if x2 > sw then set x2 to sw
 	if y2 > sh then set y2 to sh
-	set cmd to "screencapture -x -R" & quoted form of (x1 & "," & y1 & "," & (x2 - x1) & "," & (y2 - y1)) & " " & quoted form of outPath
+	set geom to (x1 as text) & "," & (y1 as text) & "," & ((x2 - x1) as text) & "," & ((y2 - y1) as text)
+	set cmd to "screencapture -x -R" & quoted form of geom & " " & quoted form of outPath
 	do shell script cmd
 end shotXY
 

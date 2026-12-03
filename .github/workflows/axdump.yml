@@ -1,0 +1,34 @@
+name: axdump
+
+on:
+  workflow_dispatch:
+
+jobs:
+  axdump:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup demo folder
+        run: |
+          mkdir -p "$HOME/FinderCaptureDemo/Projects" "$HOME/FinderCaptureDemo/Archive"
+          printf 'menu capture demo\n' > "$HOME/FinderCaptureDemo/Notes.txt"
+          screencapture -x -R10,10,120,90 "$HOME/FinderCaptureDemo/Sample.png" || true
+          open "$HOME/FinderCaptureDemo"
+          sleep 3
+          osascript -e 'tell application "System Events" to keystroke "2" using command down'
+          sleep 1
+      - name: Dump AX
+        run: |
+          osascript axdump.applescript out _meta 8 || true
+          mkdir -p out/_meta
+          osascript axdump.applescript out/_meta 8 || true
+          wc -l out/_meta/axdump.txt || true
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: axdump
+          path: out
+          if-no-files-found: warn
+          retention-days: 3
