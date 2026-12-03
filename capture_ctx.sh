@@ -75,56 +75,59 @@ shot_ctx() {
 }
 
 sub_open() {
-  # $1 base, $2 submenu label, $3 ordinal of the item inside the parent menu
-  local base="$1" sub="$2" idx="${3:-0}" rect="${LAST_RECT:-}"
+  # $1 base, $2 submenu label as printed in the menu (OCR match)
+  local base="$1" sub="$2" rect="${LAST_RECT:-}"
   [ -z "$rect" ] && rect=$(menu_rect)
   [ -z "$rect" ] && return
+  rect=$(printf '%s' "$rect" | tr -d ' ')
   IFS=',' read -r rx ry rw rh <<< "$rect"
-  local ox=$((rx-8)) oy=$((ry-8)) ow=$((rw+16)) oh=$((rh+16))
-  # Analyse the already captured parent menu, not a new screenshot: the rect
-  # must be identical to the one its geometry was measured from.
-  local iw ih
-  iw=$(sips -g pixelWidth "${base}.png" 2>/dev/null | awk '/pixelWidth/{print $2}')
-  ih=$(sips -g pixelHeight "${base}.png" 2>/dev/null | awk '/pixelHeight/{print $2}')
-  if [ "$iw" != "$ow" ] || [ "$ih" != "$oh" ]; then
-    echo "BADBASE $(basename "$base") img=${iw}x${ih} want=${ow}x${oh}" >>"$META/context_rects.log"
-    return
-  fi
-  "$ROOT/itemrows" "${base}.png" "$ox" "$oy" > "$META/itemrows.txt" 2>>"$LOG"
-  echo "ITEMS $(basename "$base") $(wc -l < "$META/itemrows.txt" | tr -d ' ') bands" >>"$META/context_rects.log"
-  # Color rows (the seven tag dots) are skipped: itemrows marks them in column 4.
+  local ocr="$META/ocr.txt"
+  # OCR the full-screen shot the parent menu crop was made from: the menu rect
+  # is then in the same coordinate space as the printed text centres.
+  "$ROOT/menutext" "${base}_full.png" "$rx" "$ry" "$rw" "$rh" > "$ocr" 2>>"$LOG"
+  echo "OCR $(basename "$base") $(wc -l < "$ocr" | tr -d ' ') lines" >>"$META/context_rects.log"
+  # Match the label exactly first, then by prefix, then by substring; separators
+  # and the coloured tag dots are not text so they can never shift the row.
   local hy
-  hy=$(awk -F'\t' -v n="$idx" '$4==0 {c++; if(c==n){print $2; exit}}' "$META/itemrows.txt")
+  hy=$(awk -F'\t' -v want="$sub" '
+    { t=$3; gsub(/^[^A-Za-z0-9]+/, "", t); gsub(/[^A-Za-z0-9]+$/, "", t) }
+    tolower(t)==tolower(want) { print $2; found=1; exit }
+    !pre && index(tolower(t), tolower(want))==1 { pre=$2 }
+    !inc && index(tolower(t), tolower(want))>0 { inc=$2 }
+    END { if (!found) { if (pre) print pre; else if (inc) print inc } }
+  ' "$ocr")
   if [ -z "$hy" ]; then
-    echo "NOROW $(basename "$base") $sub idx=$idx" >>"$META/context_rects.log"
+    echo "NOROW $(basename "$base") $sub" >>"$META/context_rects.log"
+    sed 's/^/OCR /' "$ocr" >>"$META/context_rects.log"
     return
   fi
-  "$ROOT/uiclick" move "$((rx+80))" "$hy" >>"$LOG" 2>&1
-  echo "HOVER $(basename "$base") $sub idx=$idx y=$hy" >>"$META/context_rects.log"
-  sleep 3
-  local rect2 area1 area2
-  rect2=$(menu_rect)
-  if [ -n "$rect2" ]; then
+  local x=$((rx + rw / 2)) dy rect2 r2 grew=0
+  # Hover the OCR text centre; if the union does not grow (pointer landed on a
+  # separator or row edge) nudge up/down until the submenu window appears.
+  for dy in 0 -6 6 -12 12 -18 18; do
+    "$ROOT/uiclick" move "$x" "$((hy + dy))" >>"$LOG" 2>&1
+    sleep 1.5
+    rect2=$(menu_rect)
+    rect2=$(printf '%s' "${rect2:-}" | tr -d ' ')
+    [ -z "$rect2" ] && continue
     IFS=',' read -r x2 y2 w2 h2 <<< "$rect2"
-    IFS=',' read -r x1 y1 w1 h1 <<< "$rect"
-    area1=$((w1 * h1)); area2=$((w2 * h2))
-    if [ $area2 -le $((area1 + 40)) ]; then
-      osascript -e 'tell application "System Events" to key code 124' >>"$LOG" 2>&1
-      echo "RIGHT2 $(basename "$base") $sub (no submenu window yet)" >>"$META/context_rects.log"
-      sleep 2.5
-      rect2=$(menu_rect)
-      [ -n "$rect2" ] && rect="$rect2"
-    else
-      rect="$rect2"
+    if [ "$w2" -gt $((rw + 20)) ] || [ $((w2 * h2)) -gt $((rw * rh + 4000)) ]; then
+      rect="$rect2"; grew=1
+      echo "HOVER $(basename "$base") $sub y=$((hy + dy)) dy=$dy grown" >>"$META/context_rects.log"
+      break
     fi
-  fi
+    echo "TRY $(basename "$base") $sub y=$((hy + dy)) dy=$dy no-growth" >>"$META/context_rects.log"
+  done
+  [ "$grew" = 0 ] && echo "NOSUB $(basename "$base") $sub (hover did not open a window)" >>"$META/context_rects.log"
   IFS=',' read -r rx ry rw rh <<< "$rect"
-  screencapture -x "$META/subfull_$(basename "$base")_$(printf '%s' "$sub" | tr ' ,/' '___').png" >>"$LOG" 2>&1
-  screencapture -x -R"$((rx-8)),$((ry-8)),$((rw+16)),$((rh+16))" "${base}__$(printf '%s' "$sub" | tr ' ,/' '___').png" >>"$LOG" 2>&1
+  local slug
+  slug=$(printf '%s' "$sub" | tr ' ,/' '___')
+  screencapture -x "$META/subfull_$(basename "$base")_$slug.png" >>"$LOG" 2>&1
+  screencapture -x -R"$((rx-8)),$((ry-8)),$((rw+16)),$((rh+16))" "${base}__$slug.png" >>"$LOG" 2>&1
 }
 
 ctx() {
-  local name="$1" sub="${2:-}" idx="${3:-0}"
+  local name="$1" sub="${2:-}"
   local base="$OUT/02_Context/$name"
   sleep 0.8
   if [ -n "$sub" ]; then
@@ -134,7 +137,7 @@ ctx() {
     sleep 0.4
   fi
   shot_ctx "$base"
-  [ -n "$sub" ] && sub_open "$base" "$sub" "$idx"
+  [ -n "$sub" ] && sub_open "$base" "$sub"
   esc
   sleep 0.35
 }
@@ -181,22 +184,22 @@ if [ -n "$ROW3" ]; then read -r R3X R3Y <<< "$(row_center "$ROW3")"; else R3X=$(
 echo "CLICK folder=$R1X,$R1Y projects=$R2X,$R2Y file=$R3X,$R3Y"
 
 echo "=== DESKTOP ==="
-rclick $((SW-260)) $((SH-240)); ctx "Desktop" "Sort By" 6
+rclick $((SW-260)) $((SH-240)); ctx "Desktop" "Sort By"
 rclick $((SW-260)) $((SH-240)); ctx "Desktop_Use_Stacks"
 
 echo "=== WINDOW ==="
-rclick $((WX+WW-260)) $((WY+WH-140)); ctx "Window_Empty" "Sort By" 5
-rclick $((WX+WW-260)) $((WY+WH-140)); ctx "Window_View" "View" 3
+rclick $((WX+WW-260)) $((WY+WH-140)); ctx "Window_Empty" "Sort By"
+rclick $((WX+WW-260)) $((WY+WH-140)); ctx "Window_View" "View"
 
 echo "=== ROWS ==="
-rclick "$R1X" "$R1Y"; ctx "Folder" "Quick Actions" 12
-rclick "$R3X" "$R3Y"; ctx "File" "Open With" 2
-rclick "$R3X" "$R3Y"; ctx "File_Quick_Actions" "Quick Actions" 13
+rclick "$R1X" "$R1Y"; ctx "Folder" "Quick Actions"
+rclick "$R3X" "$R3Y"; ctx "File" "Open With"
+rclick "$R3X" "$R3Y"; ctx "File_Quick_Actions" "Quick Actions"
 
 echo "=== MULTIPLE ==="
 "$ROOT/uiclick" click "$R1X" "$R1Y" >>"$LOG" 2>&1
 "$ROOT/uiclick" cmdclick "$R2X" "$R2Y" >>"$LOG" 2>&1
-rclick "$R2X" "$R2Y"; ctx "Multiple" "Quick Actions" 13
+rclick "$R2X" "$R2Y"; ctx "Multiple" "Quick Actions"
 
 echo "=== SIDEBAR / HEADER / PATH ==="
 rclick $((WX+95)) $((WY+320)); ctx "Sidebar"
@@ -207,8 +210,8 @@ echo "=== TRASH ==="
 osascript -e 'tell application "Finder" to open trash' >>"$LOG" 2>&1
 sleep 1.2
 rclick $((WX+WW-200)) $((WY+WH-150)); ctx "Trash_Window"
-rclick $((WX+WW-200)) $((WY+WH-150)); ctx "Trash_Sort_By" "Sort By" 4
-rclick $((WX+WW-200)) $((WY+WH-150)); ctx "Trash_View" "View" 2
+rclick $((WX+WW-200)) $((WY+WH-150)); ctx "Trash_Sort_By" "Sort By"
+rclick $((WX+WW-200)) $((WY+WH-150)); ctx "Trash_View" "View"
 osascript -e 'tell application "Finder" to close every window' >>"$LOG" 2>&1
 
 echo "=== VIEW-SPECIFIC CONTEXTS ==="
@@ -226,9 +229,9 @@ for v in 1 2 3 4; do
     3) vn="Column_View";;
     4) vn="Gallery_View";;
   esac
-  rclick $((WX+WW-70)) $((WY+WH-70)); ctx "$vn" "Sort By" 5
+  rclick $((WX+WW-70)) $((WY+WH-70)); ctx "$vn" "Sort By"
   if [ "$v" = 1 ]; then
-    rclick $((WX+WW-70)) $((WY+WH-70)); ctx "Icon_Clean_Up_By" "Clean Up By" 7
+    rclick $((WX+WW-70)) $((WY+WH-70)); ctx "Icon_Clean_Up_By" "Clean Up By"
   fi
 done
 osascript -e 'tell application "System Events" to keystroke "2" using command down' >>"$LOG" 2>&1
