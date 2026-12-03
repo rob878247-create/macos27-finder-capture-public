@@ -43,9 +43,21 @@ sleep 1
 echo "SCREEN ${SW}x${SH} WINDOW ${WX},${WY} ${WW}x${WH}"
 
 esc() { osascript -e 'tell application "System Events" to key code 53' >>"$LOG" 2>&1; }
-rclick() { esc; sleep 0.25; "$ROOT/uiclick" right "$1" "$2" >>"$LOG" 2>&1; }
-
 menu_rect() { "$ROOT/winlist" --menus 2>>"$LOG"; }
+
+rclick() {
+  # Context menus sometimes fail to open right after another menu closes;
+  # verify that a Finder menu window exists and retry if it does not.
+  local x="$1" y="$2" attempt
+  for attempt in 1 2 3; do
+    esc; sleep 0.35
+    "$ROOT/uiclick" right "$x" "$y" >>"$LOG" 2>&1
+    sleep 0.9
+    [ -n "$(menu_rect)" ] && return 0
+    echo "RETRY menu $x,$y attempt=$attempt" >>"$META/context_rects.log"
+  done
+  echo "NOMENU $x,$y" >>"$META/context_rects.log"
+}
 
 shot_ctx() {
   local base="$1" rect
@@ -69,7 +81,7 @@ sub_open() {
   IFS=',' read -r rx ry rw rh <<< "$rect"
   local hit=""
   if [ "$sub" != "-" ]; then
-    "$ROOT/menutext" "${base}.png" 0 0 "$rw" "$rh" > "$META/ocr_rows.txt" 2>>"$LOG"
+    "$ROOT/menutext" "${base}.png" 0 0 "$((rw+16))" "$((rh+16))" > "$META/ocr_rows.txt" 2>>"$LOG"
     echo "OCR $(basename "$base") $(wc -l < "$META/ocr_rows.txt" | tr -d ' ') rows" >>"$META/context_rects.log"
     hit=$(grep -i -m1 -- "$sub" "$META/ocr_rows.txt")
   fi
@@ -153,7 +165,7 @@ echo "CLICK folder=$R1X,$R1Y projects=$R2X,$R2Y file=$R3X,$R3Y"
 
 echo "=== DESKTOP ==="
 rclick $((SW-260)) $((SH-240)); ctx "Desktop" "Sort By" 6
-rclick $((SW-260)) $((SH-240)); ctx "Desktop_Use_Stacks" "Use Stacks" 5
+rclick $((SW-260)) $((SH-240)); ctx "Desktop_Use_Stacks"
 
 echo "=== WINDOW ==="
 rclick $((WX+WW-260)) $((WY+WH-140)); ctx "Window_Empty" "Sort By" 5
@@ -161,25 +173,19 @@ rclick $((WX+WW-260)) $((WY+WH-140)); ctx "Window_View" "View" 3
 rclick $((WX+WW-260)) $((WY+WH-140)); ctx "Window_Clean_Up_By" "Clean Up By" 7
 
 echo "=== ROWS ==="
-rclick "$R1X" "$R1Y"; ctx "Folder" "Open With" 2
-rclick "$R1X" "$R1Y"; ctx "Folder_Tags" "Tags"
+rclick "$R1X" "$R1Y"; ctx "Folder" "Quick Actions" 12
 rclick "$R3X" "$R3Y"; ctx "File" "Open With" 2
-rclick "$R3X" "$R3Y"; ctx "File_Share" "Share"
-rclick "$R3X" "$R3Y"; ctx "File_Quick_Actions" "Quick Actions"
-rclick "$R3X" "$R3Y"; ctx "File_Services" "Services"
-rclick "$R3X" "$R3Y"; ctx "File_Tags" "Tags"
+rclick "$R3X" "$R3Y"; ctx "File_Tags" "Tags" 12
+rclick "$R3X" "$R3Y"; ctx "File_Quick_Actions" "Quick Actions" 13
 
 echo "=== MULTIPLE ==="
 "$ROOT/uiclick" click "$R1X" "$R1Y" >>"$LOG" 2>&1
 "$ROOT/uiclick" cmdclick "$R2X" "$R2Y" >>"$LOG" 2>&1
-rclick "$R2X" "$R2Y"; ctx "Multiple" "Open With" 2
+rclick "$R2X" "$R2Y"; ctx "Multiple" "Quick Actions" 13
 
-echo "=== SIDEBAR / TOOLBAR / HEADER ==="
+echo "=== SIDEBAR / HEADER / PATH ==="
 rclick $((WX+95)) $((WY+320)); ctx "Sidebar"
-click_toolbar "Action"; ctx "Toolbar_Action" "-" 1
-click_toolbar "Share"; ctx "Toolbar_Share" "-" 1
-click_toolbar "Group"; ctx "Toolbar_Group" "-" 1
-rclick $((WX+WW/2)) $((WY+72)); ctx "List_Header" "Sort By"
+rclick $((WX+WW/2)) $((WY+72)); ctx "List_Header"
 "$ROOT/uiclick" cmdclick $((WX+WW/2)) $((WY+28)) >>"$LOG" 2>&1; ctx "Titlebar_Path"
 
 echo "=== TRASH ==="
