@@ -1,0 +1,23 @@
+name: probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe GUI
+        run: |
+          chmod +x probe.sh
+          ./probe.sh
+      - name: Upload probe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe
+          path: out
+          if-no-files-found: warn
+          retention-days: 7
