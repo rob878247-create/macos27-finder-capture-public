@@ -318,7 +318,19 @@ open_top "View" "Show Preview Options"
 sleep 1.3
 shot "05_Dialogs/Preview_Options.full.png"
 shot_front "05_Dialogs/Preview_Options.png" Finder 20
-osascript -e 'tell application "System Events" to tell process "Finder" to try' -e 'click button 1 of window "Preview Options"' -e 'end try' >>"$LOG" 2>&1
+osascript <<'APPLESCRIPT' >>"$LOG" 2>&1
+tell application "System Events"
+  tell process "Finder"
+    try
+      click button 1 of window "Preview Options"
+    on error
+      try
+        click button 1 of sheet 1 of front window
+      end try
+    end try
+  end tell
+end tell
+APPLESCRIPT
 esc
 
 osascript -e 'tell application "System Events" to keystroke "2" using command down' >>"$LOG" 2>&1
