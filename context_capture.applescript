@@ -4,7 +4,12 @@ on run argv
 	set outBase to item 1 of argv
 	set subName to ""
 	if (count of argv) > 1 then set subName to item 2 of argv
+	set sw to 1024
+	set sh to 768
+	if (count of argv) > 2 then set sw to (item 3 of argv) as integer
+	if (count of argv) > 3 then set sh to (item 4 of argv) as integer
 	set dbg to ""
+	with timeout of 45 seconds
 	tell application "System Events"
 		tell process "Finder"
 			delay 0.3
@@ -25,25 +30,23 @@ on run argv
 				set uy1 to my min2(item 2 of p, item 2 of p2)
 				set ux2 to my max2((item 1 of p) + (item 1 of s), (item 1 of p2) + (item 1 of s2))
 				set uy2 to my max2((item 2 of p) + (item 2 of s), (item 2 of p2) + (item 2 of s2))
-				my shotXY(outBase & ".png", ux1, uy1, ux2 - ux1, uy2 - uy1, 20)
+				my shotXY(outBase & ".png", ux1, uy1, ux2 - ux1, uy2 - uy1, 20, sw, sh)
 			else
-				my shotRect(outBase & ".png", p, s, 20)
+				my shotRect(outBase & ".png", p, s, 20, sw, sh)
 			end if
 			do shell script "screencapture -x " & quoted form of (outBase & "_full.png")
 			key code 53
 		end tell
 	end tell
+	end timeout
 	return "ok " & subName & " " & dbg
 end run
 
-on shotRect(outPath, p, s, pad)
-	return my shotXY(outPath, item 1 of p, item 2 of p, item 1 of s, item 2 of s, pad)
+on shotRect(outPath, p, s, pad, sw, sh)
+	return my shotXY(outPath, item 1 of p, item 2 of p, item 1 of s, item 2 of s, pad, sw, sh)
 end shotRect
 
-on shotXY(outPath, x, y, w, h, pad)
-	tell application "Finder" to set db to bounds of window of desktop
-	set sw to item 3 of db
-	set sh to item 4 of db
+on shotXY(outPath, x, y, w, h, pad, sw, sh)
 	set x1 to x - pad
 	set y1 to y - pad
 	set x2 to x + w + pad

@@ -7,7 +7,12 @@ on run argv
 	if (count of argv) > 2 then
 		if (item 3 of argv) is "option" then set optFlag to true
 	end if
+	set sw to 1024
+	set sh to 768
+	if (count of argv) > 3 then set sw to (item 4 of argv) as integer
+	if (count of argv) > 4 then set sh to (item 5 of argv) as integer
 	set logLines to {}
+	with timeout of 50 seconds
 	tell application "System Events"
 		tell process "Finder"
 			set frontmost to true
@@ -30,7 +35,7 @@ on run argv
 			set m to menu 1 of mbi
 			set p to position of m
 			set s to size of m
-			my shotRect(outBase & ".png", p, s, 18)
+			my shotRect(outBase & ".png", p, s, 18, sw, sh)
 			do shell script "screencapture -x " & quoted form of (outBase & "_full.png")
 			set end of logLines to "MENU: " & menuName & " (option=" & (optFlag as text) & ")"
 			set end of logLines to "  pos=" & (p as text) & " size=" & (s as text)
@@ -76,7 +81,7 @@ on run argv
 					set uy1 to my min2(item 2 of p, item 2 of p2)
 					set ux2 to my max2((item 1 of p) + (item 1 of s), (item 1 of p2) + (item 1 of s2))
 					set uy2 to my max2((item 2 of p) + (item 2 of s), (item 2 of p2) + (item 2 of s2))
-					my shotXY(outBase & "__" & my sanitize(subText) & ".png", ux1, uy1, ux2 - ux1, uy2 - uy1, 20)
+					my shotXY(outBase & "__" & my sanitize(subText) & ".png", ux1, uy1, ux2 - ux1, uy2 - uy1, 20, sw, sh)
 					set end of logLines to "  SUB: " & subText & " | pos=" & (p2 as text) & " size=" & (s2 as text)
 					set subItems to {}
 					try
@@ -97,18 +102,16 @@ on run argv
 			key code 53
 		end tell
 	end tell
+	end timeout
 	set AppleScript's text item delimiters to linefeed
 	return logLines as text
 end run
 
-on shotRect(outPath, p, s, pad)
-	return my shotXY(outPath, item 1 of p, item 2 of p, item 1 of s, item 2 of s, pad)
+on shotRect(outPath, p, s, pad, sw, sh)
+	return my shotXY(outPath, item 1 of p, item 2 of p, item 1 of s, item 2 of s, pad, sw, sh)
 end shotRect
 
-on shotXY(outPath, x, y, w, h, pad)
-	tell application "Finder" to set db to bounds of window of desktop
-	set sw to item 3 of db
-	set sh to item 4 of db
+on shotXY(outPath, x, y, w, h, pad, sw, sh)
 	set x1 to x - pad
 	set y1 to y - pad
 	set x2 to x + w + pad

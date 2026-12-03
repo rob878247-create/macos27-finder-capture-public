@@ -145,12 +145,16 @@ nav() {
 }
 
 # ---------- preparation ----------
-defaults write com.apple.dock autohide -bool false >>"$LOG" 2>&1
+defaults write com.apple.dock autohide -bool true >>"$LOG" 2>&1
 defaults write com.apple.dock show-recents -bool false >>"$LOG" 2>&1
 killall Dock >>"$LOG" 2>&1
 defaults -currentHost write com.apple.screensaver idleTime -int 0 >>"$LOG" 2>&1
 caffeinate -d -i -m -s >>"$LOG" 2>&1 &
-sleep 1
+sleep 1.2
+WP=$(ls /System/Library/Desktop\ Pictures/*.heic 2>/dev/null | head -1)
+if [ -n "${WP:-}" ]; then
+  osascript -e "tell application \"System Events\" to tell every desktop to set picture to \"$WP\"" >>"$LOG" 2>&1
+fi
 osascript -e 'tell application "Finder" to activate' >>"$LOG" 2>&1
 osascript -e 'tell application "Finder" to close every window' >>"$LOG" 2>&1
 sleep 0.8
@@ -174,12 +178,12 @@ osascript -e 'tell application "System Events" to tell process "Finder" to tell 
 echo "=== MENU BAR ==="
 for m in Apple Finder File Edit View Go Window Help; do
   esc; sleep 0.3
-  osascript "$ROOT/menu_capture.applescript" "$m" "$OUT/01_MenuBar/$m" >>"$META/menus.txt" 2>&1
+  osascript "$ROOT/menu_capture.applescript" "$m" "$OUT/01_MenuBar/$m" normal "$SW" "$SH" >>"$META/menus.txt" 2>&1
   echo "menu $m done"
 done
 for m in Apple Finder File Edit View Go Window; do
   esc; sleep 0.3
-  osascript "$ROOT/menu_capture.applescript" "$m" "$OUT/01_MenuBar/${m}_Option" option >>"$META/menus.txt" 2>&1
+  osascript "$ROOT/menu_capture.applescript" "$m" "$OUT/01_MenuBar/${m}_Option" option "$SW" "$SH" >>"$META/menus.txt" 2>&1
   echo "menu $m (option) done"
 done
 esc
@@ -193,7 +197,7 @@ uiclick click $((WX+WW-300)) $((WY+WH-120))
 ctx() {
   local name="$1" sub="${2:-}"
   sleep 0.9
-  osascript "$ROOT/context_capture.applescript" "$OUT/02_Context/$name" "$sub" >>"$META/context.log" 2>&1
+  osascript "$ROOT/context_capture.applescript" "$OUT/02_Context/$name" "$sub" "$SW" "$SH" >>"$META/context.log" 2>&1
   sleep 0.3
 }
 
@@ -223,7 +227,7 @@ row_center() {
   IFS=',' read -r x y w h <<< "$g"
   echo "$((x+w/2)) $((y+h/2))"
 }
-FBX=$((WX+320)); FB1=$((WY+154)); FB2=$((WY+182)); FB3=$((WY+210))
+FBX=$((WX+320)); FB1=$((WY+90)); FB2=$((WY+114)); FB3=$((WY+138))
 if [ -n "$ROW1" ]; then read -r R1X R1Y <<< "$(row_center "$ROW1")"; else R1X=$FBX; R1Y=$FB1; fi
 if [ -n "$ROW3" ]; then read -r R3X R3Y <<< "$(row_center "$ROW3")"; else R3X=$FBX; R3Y=$FB3; fi
 if [ -n "$ROW2" ]; then read -r R2X R2Y <<< "$(row_center "$ROW2")"; else R2X=$FBX; R2Y=$FB2; fi
@@ -478,7 +482,7 @@ sleep 0.5
 echo "=== SYSTEM MENUS ==="
 for p in ControlCenter Spotlight Siri; do
   if pgrep -x "$p" >/dev/null 2>&1; then
-    osascript "$ROOT/sysmenu_all.applescript" "$p" "$OUT/06_SystemMenus" >>"$META/sysmenus.txt" 2>&1
+    osascript "$ROOT/sysmenu_all.applescript" "$p" "$OUT/06_SystemMenus" "$SW" "$SH" >>"$META/sysmenus.txt" 2>&1
     echo "sysmenu $p done"
   else
     echo "sysmenu $p not running"

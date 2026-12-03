@@ -3,7 +3,12 @@
 on run argv
 	set procName to item 1 of argv
 	set outDir to item 2 of argv
+	set sw to 1024
+	set sh to 768
+	if (count of argv) > 2 then set sw to (item 3 of argv) as integer
+	if (count of argv) > 3 then set sh to (item 4 of argv) as integer
 	set logLines to {}
+	with timeout of 45 seconds
 	tell application "System Events"
 		tell process procName
 			set n to count of menu bar items of menu bar 1
@@ -21,7 +26,7 @@ on run argv
 					set p to position of m
 					set s to size of m
 					set outBase to outDir & "/" & my sanitize(procName & "_" & nm)
-					my shotRect(outBase & ".png", p, s, 18)
+					my shotRect(outBase & ".png", p, s, 18, sw, sh)
 					do shell script "screencapture -x " & quoted form of (outBase & "_full.png")
 					set end of logLines to "SYS " & procName & " :: " & nm & " pos=" & (p as text) & " size=" & (s as text)
 					key code 53
@@ -35,18 +40,16 @@ on run argv
 			end repeat
 		end tell
 	end tell
+	end timeout
 	set AppleScript's text item delimiters to linefeed
 	return logLines as text
 end run
 
-on shotRect(outPath, p, s, pad)
-	return my shotXY(outPath, item 1 of p, item 2 of p, item 1 of s, item 2 of s, pad)
+on shotRect(outPath, p, s, pad, sw, sh)
+	return my shotXY(outPath, item 1 of p, item 2 of p, item 1 of s, item 2 of s, pad, sw, sh)
 end shotRect
 
-on shotXY(outPath, x, y, w, h, pad)
-	tell application "Finder" to set db to bounds of window of desktop
-	set sw to item 3 of db
-	set sh to item 4 of db
+on shotXY(outPath, x, y, w, h, pad, sw, sh)
 	set x1 to x - pad
 	set y1 to y - pad
 	set x2 to x + w + pad
