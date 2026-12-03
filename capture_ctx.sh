@@ -74,39 +74,58 @@ shot_ctx() {
 }
 
 sub_open() {
-  # $1 base, $2 submenu label, $3 keyboard index (0 = no keyboard)
-  local base="$1" sub="$2" idx="${3:-0}" rect
+  # $1 base, $2 submenu label, $3 selection: number of Down presses or letters for type-ahead
+  local base="$1" sub="$2" sel="${3:-0}" rect
   rect=$(menu_rect)
   [ -z "$rect" ] && return
   IFS=',' read -r rx ry rw rh <<< "$rect"
-  if [ "$idx" -gt 0 ] 2>/dev/null; then
+  if [ "$sel" -gt 0 ] 2>/dev/null; then
     local i=1
     osascript -e 'tell application "System Events" to key code 125' >>"$LOG" 2>&1
-    while [ $i -lt "$idx" ]; do
+    while [ $i -lt "$sel" ]; do
       osascript -e 'tell application "System Events" to key code 125' >>"$LOG" 2>&1
       i=$((i+1))
     done
-    sleep 0.45
-    # Find the blue highlighted row and hover it: hover opens submenus even
-    # when the right-arrow key does nothing (dynamic submenus).
-    screencapture -x "$META/hl.png" >>"$LOG" 2>&1
-    local hy
-    hy=$("$ROOT/rowy" "$META/hl.png" "$((rx-8))" "$((ry-8))" 2>>"$LOG")
-    if [ -n "$hy" ]; then
-      "$ROOT/uiclick" move "$((rx+70))" "$hy" >>"$LOG" 2>&1
-      echo "HOVER $(basename "$base") $sub index=$idx y=$hy" >>"$META/context_rects.log"
-    else
-      osascript -e 'tell application "System Events" to key code 124' >>"$LOG" 2>&1
-      echo "RIGHT $(basename "$base") $sub index=$idx (no highlight)" >>"$META/context_rects.log"
-    fi
+  elif [[ "$sel" =~ ^[a-z]+$ ]]; then
+    local k
+    for ((k=0; k<${#sel}; k++)); do
+      osascript -e "tell application \"System Events\" to keystroke \"${sel:$k:1}\"" >>"$LOG" 2>&1
+      sleep 0.15
+    done
   else
     echo "NOSUB $(basename "$base") $sub" >>"$META/context_rects.log"
     return
   fi
-  sleep 1.8
-  local rect2
+  sleep 0.45
+  # Find the blue highlighted row and hover it: hover opens submenus even
+  # when the right-arrow key does nothing (dynamic submenus).
+  screencapture -x -R"$((rx-8)),$((ry-8)),$((rw+16)),$((rh+16))" "$META/hl.png" >>"$LOG" 2>&1
+  local hy
+  hy=$("$ROOT/rowy" "$META/hl.png" "$((rx-8))" "$((ry-8))" 2>>"$LOG")
+  if [ -n "$hy" ]; then
+    "$ROOT/uiclick" move "$((rx+70))" "$hy" >>"$LOG" 2>&1
+    echo "HOVER $(basename "$base") $sub sel=$sel y=$hy" >>"$META/context_rects.log"
+  else
+    osascript -e 'tell application "System Events" to key code 124' >>"$LOG" 2>&1
+    echo "RIGHT $(basename "$base") $sub sel=$sel (no highlight)" >>"$META/context_rects.log"
+  fi
+  sleep 1.6
+  local rect2 area1 area2
   rect2=$(menu_rect)
-  [ -n "$rect2" ] && rect="$rect2"
+  if [ -n "$rect2" ]; then
+    IFS=',' read -r x2 y2 w2 h2 <<< "$rect2"
+    IFS=',' read -r x1 y1 w1 h1 <<< "$rect"
+    area1=$((w1 * h1)); area2=$((w2 * h2))
+    if [ $area2 -le $((area1 + 40)) ]; then
+      osascript -e 'tell application "System Events" to key code 124' >>"$LOG" 2>&1
+      echo "RIGHT2 $(basename "$base") $sub (no submenu window yet)" >>"$META/context_rects.log"
+      sleep 1.2
+      rect2=$(menu_rect)
+      [ -n "$rect2" ] && rect="$rect2"
+    else
+      rect="$rect2"
+    fi
+  fi
   IFS=',' read -r rx ry rw rh <<< "$rect"
   screencapture -x -R"$((rx-8)),$((ry-8)),$((rw+16)),$((rh+16))" "${base}__$(printf '%s' "$sub" | tr ' ,/' '___').png" >>"$LOG" 2>&1
 }
@@ -172,15 +191,15 @@ rclick $((WX+WW-260)) $((WY+WH-140)); ctx "Window_View" "View" 3
 rclick $((WX+WW-260)) $((WY+WH-140)); ctx "Window_Clean_Up_By" "Clean Up By" 7
 
 echo "=== ROWS ==="
-rclick "$R1X" "$R1Y"; ctx "Folder" "Quick Actions" 13
-rclick "$R3X" "$R3Y"; ctx "File" "Open With" 2
-rclick "$R3X" "$R3Y"; ctx "File_Tags" "Tags" 13
-rclick "$R3X" "$R3Y"; ctx "File_Quick_Actions" "Quick Actions" 14
+rclick "$R1X" "$R1Y"; ctx "Folder" "Quick Actions" "q"
+rclick "$R3X" "$R3Y"; ctx "File" "Open With" "oo"
+rclick "$R3X" "$R3Y"; ctx "File_Tags" "Tags" "t"
+rclick "$R3X" "$R3Y"; ctx "File_Quick_Actions" "Quick Actions" "q"
 
 echo "=== MULTIPLE ==="
 "$ROOT/uiclick" click "$R1X" "$R1Y" >>"$LOG" 2>&1
 "$ROOT/uiclick" cmdclick "$R2X" "$R2Y" >>"$LOG" 2>&1
-rclick "$R2X" "$R2Y"; ctx "Multiple" "Quick Actions" 14
+rclick "$R2X" "$R2Y"; ctx "Multiple" "Quick Actions" "q"
 
 echo "=== SIDEBAR / HEADER / PATH ==="
 rclick $((WX+95)) $((WY+320)); ctx "Sidebar"
