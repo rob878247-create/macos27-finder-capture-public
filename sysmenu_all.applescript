@@ -33,6 +33,9 @@ on run argv
 				on error errMsg
 					set end of logLines to "SYSFAIL " & procName & " :: " & nm & " :: " & errMsg
 					try
+						do shell script "screencapture -x " & quoted form of (outDir & "/" & my sanitize(procName & "_" & nm) & "_full.png")
+					end try
+					try
 						key code 53
 					end try
 				end try
