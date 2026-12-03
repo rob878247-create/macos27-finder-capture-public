@@ -187,6 +187,7 @@ done
 osascript -e 'tell application "System Events" to keystroke "2" using command down' >>"$LOG" 2>&1
 sleep 0.6
 
+if [ "$THEME" = "light" ]; then
 echo "=== NO-WINDOW MENUS ==="
 osascript -e 'tell application "Finder" to close every window' >>"$LOG" 2>&1
 sleep 1.2
@@ -206,6 +207,7 @@ for item in Finder Trash; do
   osascript "$ROOT/dock_menu.applescript" "$OUT/02_Context/Dock_$item" "$item" "$SW" "$SH" >>"$META/dock.log" 2>&1
   sleep 0.5
 done
+fi
 
 echo "=== CONTEXT INVENTORY ==="
 find "$OUT/02_Context" -type f | sed "s|$OUT/||" | sort > "$META/context_files.txt"
