@@ -20,7 +20,6 @@ jobs:
           sleep 1
       - name: Dump AX
         run: |
-          osascript axdump.applescript out _meta 8 || true
           mkdir -p out/_meta
           osascript axdump.applescript out/_meta 8 || true
           wc -l out/_meta/axdump.txt || true

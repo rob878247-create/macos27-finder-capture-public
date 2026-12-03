@@ -1,42 +1,42 @@
--- Dump Finder AX structure: front window tree + full menu tree with submenus.
+﻿-- Dump Finder AX structure: front window tree + full menu tree with submenus.
 -- Usage: osascript axdump.applescript <outDir> [maxDepth]
 on run argv
 	set outDir to item 1 of argv
 	set maxDepth to 6
 	if (count of argv) > 1 then set maxDepth to (item 2 of argv) as integer
-	set lines to {}
+	set acc to {}
 	tell application "System Events"
 		tell process "Finder"
 			set frontmost to true
 			delay 0.5
 			try
 				set w to front window
-				set end of lines to "== WINDOW =="
-				set end of lines to "name=" & (name of w) & " pos=" & ((position of w) as text) & " size=" & ((size of w) as text)
-				my walk(w, 0, maxDepth, lines)
+				set end of acc to "== WINDOW =="
+				set end of acc to "name=" & (name of w) & " pos=" & ((position of w) as text) & " size=" & ((size of w) as text)
+				my walk(w, 0, maxDepth, acc)
 			on error e
-				set end of lines to "WINDOWERR " & e
+				set end of acc to "WINDOWERR " & e
 			end try
-			set end of lines to "== MENUBAR =="
+			set end of acc to "== MENUBAR =="
 			repeat with mbName in (name of every menu bar item of menu bar 1)
-				set end of lines to "TOP " & (mbName as text)
+				set end of acc to "TOP " & (mbName as text)
 				try
 					set mi to menu 1 of menu bar item (mbName as text) of menu bar 1
-					my dumpMenu(mi, "  ", lines, 0)
+					my dumpMenu(mi, "  ", acc, 0)
 				on error e
-					set end of lines to "  MENUERR " & e
+					set end of acc to "  MENUERR " & e
 				end try
 			end repeat
 		end tell
 	end tell
 	set AppleScript's text item delimiters to linefeed
-	set txt to lines as text
+	set txt to acc as text
 	do shell script "mkdir -p " & quoted form of outDir
 	do shell script "cat > " & quoted form of (outDir & "/axdump.txt") & " <<'AXEOF'" & linefeed & txt & linefeed & "AXEOF"
-	return "lines=" & (count of lines)
+	return "acc=" & (count of acc)
 end run
 
-on dumpMenu(m, prefix, lines, depth)
+on dumpMenu(m, prefix, acc, depth)
 	tell application "System Events"
 		try
 			set itemNames to name of every menu item of m
@@ -60,18 +60,18 @@ on dumpMenu(m, prefix, lines, depth)
 					if sc is not missing value then set extra to extra & " [" & sc & "]"
 				end try
 			end try
-			set end of lines to prefix & i & ". " & nm & extra
+			set end of acc to prefix & i & ". " & nm & extra
 			try
 				set sub to menu 1 of menu item i of m
 				if (count of menu items of sub) > 0 and depth < 4 then
-					my dumpMenu(sub, prefix & "    ", lines, depth + 1)
+					my dumpMenu(sub, prefix & "    ", acc, depth + 1)
 				end if
 			end try
 		end repeat
 	end tell
 end dumpMenu
 
-on walk(e, depth, maxDepth, lines)
+on walk(e, depth, maxDepth, acc)
 	tell application "System Events"
 		try
 			set r to role of e
@@ -103,15 +103,16 @@ on walk(e, depth, maxDepth, lines)
 		repeat with k from 1 to depth
 			set pad to pad & "  "
 		end repeat
-		set end of lines to pad & r & " name=[" & nm & "] desc=[" & ds & "] val=[" & val & "] " & posTxt
-		if (count of lines) > 900 then return
+		set end of acc to pad & r & " name=[" & nm & "] desc=[" & ds & "] val=[" & val & "] " & posTxt
+		if (count of acc) > 900 then return
 		if depth < maxDepth then
 			try
 				set kids to UI elements of e
 				repeat with c in kids
-					my walk(c, depth + 1, maxDepth, lines)
+					my walk(c, depth + 1, maxDepth, acc)
 				end repeat
 			end try
 		end if
 	end tell
 end walk
+
