@@ -100,9 +100,17 @@ tell application "System Events"
     delay 0.3
     key code 53
     delay 0.2
-    click menu bar item "$1" of menu bar 1
+    try
+      click menu bar item "$1" of menu bar 1
+    on error
+      if "$1" is "Apple" then click menu bar item 1 of menu bar 1
+    end try
     delay 0.7
-    click (first menu item of menu 1 of menu bar item "$1" of menu bar 1 whose name starts with "$2")
+    try
+      click (first menu item of menu 1 of menu bar item "$1" of menu bar 1 whose name starts with "$2")
+    on error
+      if "$1" is "Apple" then click (first menu item of menu 1 of menu bar item 1 of menu bar 1 whose name starts with "$2")
+    end try
   end tell
 end tell
 APPLESCRIPT
@@ -233,9 +241,9 @@ rclick $((WX+WW-260)) $((WY+WH-140))
 ctx "Window_Sort_By" "Sort By"
 
 # rows: try accessibility first
-ROW1=$(osascript "$ROOT/find_row.applescript" "Archive" 2>/dev/null)
-ROW2=$(osascript "$ROOT/find_row.applescript" "Projects" 2>/dev/null)
-ROW3=$(osascript "$ROOT/find_row.applescript" "Notes.txt" 2>/dev/null)
+ROW1=$(osascript "$ROOT/find_row.applescript" "Archive" log 2>>"$META/rows.log")
+ROW2=$(osascript "$ROOT/find_row.applescript" "Projects" log 2>>"$META/rows.log")
+ROW3=$(osascript "$ROOT/find_row.applescript" "Notes.txt" log 2>>"$META/rows.log")
 echo "ROWS [$ROW1] [$ROW2] [$ROW3]"
 row_center() {
   local g="$1" x y w h

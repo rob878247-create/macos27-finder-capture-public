@@ -6,17 +6,18 @@ on:
       runner:
         description: "Runner label"
         required: true
-        default: macos-26
+        default: xcode-27
         type: choice
         options:
           - macos-26
           - macos-15
           - xcode-27
+          - xcode-27-xlarge
 
 jobs:
   capture:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Compile mouse helper
@@ -26,11 +27,22 @@ jobs:
           ./uiclick move 10 10 || true
       - name: Capture Finder UI
         run: ./capture_all.sh
+      - name: Dump AX tree
+        if: always()
+        run: |
+          mkdir -p out/_meta
+          osascript axdump.applescript out/_meta 8 || true
+      - name: System info
+        if: always()
+        run: |
+          mkdir -p out/_meta
+          sw_vers > out/_meta/os.txt
+          system_profiler SPDisplaysDataType >> out/_meta/os.txt 2>&1 || true
       - name: Upload captures
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: finder-capture-${{ inputs.runner }}
+          name: finder-capture-${{ inputs.runner }}-${{ github.run_number }}
           path: out
           if-no-files-found: warn
           retention-days: 14
