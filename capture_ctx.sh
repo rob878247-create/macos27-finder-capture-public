@@ -63,6 +63,7 @@ shot_ctx() {
   local base="$1" rect
   screencapture -x "${base}_full.png" >>"$LOG" 2>&1
   rect=$(menu_rect)
+  LAST_RECT="$rect"
   if [ -z "$rect" ]; then
     echo "NORECT $(basename "$base")" >>"$META/context_rects.log"
     cp "${base}_full.png" "${base}.png"
@@ -75,13 +76,21 @@ shot_ctx() {
 
 sub_open() {
   # $1 base, $2 submenu label, $3 ordinal of the item inside the parent menu
-  local base="$1" sub="$2" idx="${3:-0}" rect
-  rect=$(menu_rect)
+  local base="$1" sub="$2" idx="${3:-0}" rect="${LAST_RECT:-}"
+  [ -z "$rect" ] && rect=$(menu_rect)
   [ -z "$rect" ] && return
   IFS=',' read -r rx ry rw rh <<< "$rect"
   local ox=$((rx-8)) oy=$((ry-8)) ow=$((rw+16)) oh=$((rh+16))
-  screencapture -x -R"$ox,$oy,$ow,$oh" "$META/menu.png" >>"$LOG" 2>&1
-  "$ROOT/itemrows" "$META/menu.png" "$ox" "$oy" > "$META/itemrows.txt" 2>>"$LOG"
+  # Analyse the already captured parent menu, not a new screenshot: the rect
+  # must be identical to the one its geometry was measured from.
+  local iw ih
+  iw=$(sips -g pixelWidth "${base}.png" 2>/dev/null | awk '/pixelWidth/{print $2}')
+  ih=$(sips -g pixelHeight "${base}.png" 2>/dev/null | awk '/pixelHeight/{print $2}')
+  if [ "$iw" != "$ow" ] || [ "$ih" != "$oh" ]; then
+    echo "BADBASE $(basename "$base") img=${iw}x${ih} want=${ow}x${oh}" >>"$META/context_rects.log"
+    return
+  fi
+  "$ROOT/itemrows" "${base}.png" "$ox" "$oy" > "$META/itemrows.txt" 2>>"$LOG"
   echo "ITEMS $(basename "$base") $(wc -l < "$META/itemrows.txt" | tr -d ' ') bands" >>"$META/context_rects.log"
   # Color rows (the seven tag dots) are skipped: itemrows marks them in column 4.
   local hy
