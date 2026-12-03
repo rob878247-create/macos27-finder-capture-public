@@ -103,8 +103,8 @@ tell application "System Events"
     set p to position of menu item "Sort By" of menu 1 of menu bar item "View" of menu bar 1
     set s to size of menu item "Sort By" of menu 1 of menu bar item "View" of menu bar 1
     set mx to (item 1 of p) + 40
-    set my to (item 2 of p) + ((item 2 of s) / 2)
-    do shell script quoted form of "$ROOT/uiclick" & " move " & mx & " " & my
+    set cy to (item 2 of p) + ((item 2 of s) / 2)
+    do shell script quoted form of "$ROOT/uiclick" & " move " & mx & " " & cy
     delay 1.3
     key code 53
     delay 0.2

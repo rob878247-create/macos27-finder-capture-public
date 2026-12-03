@@ -18,8 +18,11 @@ if CommandLine.arguments.count > 1 && CommandLine.arguments[1] == "--menus" {
     var x1 = Int.max, y1 = Int.max, x2 = Int.min, y2 = Int.min
     for w in list {
         let layer = w[kCGWindowLayer as String] as? Int ?? -1
+        let owner = w[kCGWindowOwnerName as String] as? String ?? ""
         let (x, y, bw, bh) = bounds(w)
-        if layer >= 100 && bw > 20 && bh > 20 {
+        // Context menus are Finder-owned layer-101 windows. Other apps put
+        // status items and panels at high layers, so filter by owner too.
+        if owner == "Finder" && layer >= 100 && bw > 20 && bh > 20 {
             x1 = min(x1, x); y1 = min(y1, y)
             x2 = max(x2, x + bw); y2 = max(y2, y + bh)
         }
