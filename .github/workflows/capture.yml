@@ -14,12 +14,13 @@ on:
           - macos-26
           - macos-15
       mode:
-        description: "static = all windows/menus, anim = frame-by-frame animations"
+        description: "static = windows/menus/dialogs, ctx = context menus, anim = frame-by-frame animations"
         required: true
         default: static
         type: choice
         options:
           - static
+          - ctx
           - anim
       theme:
         description: "Appearance"
@@ -39,14 +40,21 @@ jobs:
       - name: Compile helpers
         run: |
           xcrun swiftc -O uiclick.swift -o uiclick
-          xcrun swiftc -O vidframes.swift -o vidframes
-          chmod +x capture_all.sh capture_anim.sh
+          xcrun swiftc -O winlist.swift -o winlist
+          xcrun swiftc -O menutext.swift -o menutext
+          if [ "${{ inputs.mode }}" = "anim" ]; then xcrun swiftc -O vidframes.swift -o vidframes; fi
+          chmod +x capture_all.sh capture_ctx.sh capture_anim.sh
           ./uiclick move 10 10 || true
       - name: Capture Finder UI (static)
         if: inputs.mode == 'static'
         env:
           THEME: ${{ inputs.theme }}
         run: ./capture_all.sh
+      - name: Capture Finder context menus
+        if: inputs.mode == 'ctx'
+        env:
+          THEME: ${{ inputs.theme }}
+        run: ./capture_ctx.sh
       - name: Capture Finder animations
         if: inputs.mode == 'anim'
         env:
@@ -55,14 +63,14 @@ jobs:
       - name: Dump AX tree
         if: always()
         run: |
-          mkdir -p out/_meta
-          osascript axdump.applescript out/_meta 8 || true
+          mkdir -p "out/${{ inputs.theme }}/_meta"
+          osascript axdump.applescript "out/${{ inputs.theme }}/_meta" 8 || true
       - name: System info
         if: always()
         run: |
-          mkdir -p out/_meta
-          sw_vers > out/_meta/os.txt
-          system_profiler SPDisplaysDataType >> out/_meta/os.txt 2>&1 || true
+          mkdir -p "out/${{ inputs.theme }}/_meta"
+          sw_vers > "out/${{ inputs.theme }}/_meta/os.txt"
+          system_profiler SPDisplaysDataType >> "out/${{ inputs.theme }}/_meta/os.txt" 2>&1 || true
       - name: Upload captures
         if: always()
         uses: actions/upload-artifact@v4
