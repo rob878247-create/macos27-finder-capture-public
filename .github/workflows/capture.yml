@@ -9,10 +9,26 @@ on:
         default: xcode-27
         type: choice
         options:
-          - macos-26
-          - macos-15
           - xcode-27
           - xcode-27-xlarge
+          - macos-26
+          - macos-15
+      mode:
+        description: "static = all windows/menus, anim = frame-by-frame animations"
+        required: true
+        default: static
+        type: choice
+        options:
+          - static
+          - anim
+      theme:
+        description: "Appearance"
+        required: true
+        default: light
+        type: choice
+        options:
+          - light
+          - dark
 
 jobs:
   capture:
@@ -20,13 +36,22 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Compile mouse helper
+      - name: Compile helpers
         run: |
           xcrun swiftc -O uiclick.swift -o uiclick
-          chmod +x capture_all.sh
+          xcrun swiftc -O vidframes.swift -o vidframes
+          chmod +x capture_all.sh capture_anim.sh
           ./uiclick move 10 10 || true
-      - name: Capture Finder UI
+      - name: Capture Finder UI (static)
+        if: inputs.mode == 'static'
+        env:
+          THEME: ${{ inputs.theme }}
         run: ./capture_all.sh
+      - name: Capture Finder animations
+        if: inputs.mode == 'anim'
+        env:
+          THEME: ${{ inputs.theme }}
+        run: ./capture_anim.sh
       - name: Dump AX tree
         if: always()
         run: |
@@ -42,7 +67,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: finder-capture-${{ inputs.runner }}-${{ github.run_number }}
+          name: finder-${{ inputs.mode }}-${{ inputs.theme }}-${{ inputs.runner }}-${{ github.run_number }}
           path: out
           if-no-files-found: warn
           retention-days: 14

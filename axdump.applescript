@@ -18,10 +18,16 @@ on run argv
 				set end of acc to "WINDOWERR " & e
 			end try
 			set end of acc to "== MENUBAR =="
-			repeat with mbName in (name of every menu bar item of menu bar 1)
-				set end of acc to "TOP " & (mbName as text)
+			set nBars to count of menu bar 1
+			repeat with bi from 1 to nBars
+				set mbName to ""
 				try
-					set mi to menu 1 of menu bar item (mbName as text) of menu bar 1
+					set mbName to name of menu bar item bi of menu bar 1
+				end try
+				if mbName is missing value then set mbName to ""
+				set end of acc to "TOP " & bi & " [" & mbName & "]"
+				try
+					set mi to menu 1 of menu bar item bi of menu bar 1
 					my dumpMenu(mi, "  ", acc, 0)
 				on error e
 					set end of acc to "  MENUERR " & e

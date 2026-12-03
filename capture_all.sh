@@ -2,14 +2,21 @@
 # Capture every Finder menu, submenu, context menu, settings pane and dialog on macOS 27.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-OUT="$ROOT/out"
+THEME="${THEME:-light}"
+OUT="$ROOT/out/$THEME"
 META="$OUT/_meta"
 LOG="$META/run.log"
 mkdir -p "$OUT/01_MenuBar" "$OUT/02_Context" "$OUT/03_Settings" "$OUT/04_Windows" "$OUT/05_Dialogs" "$OUT/06_SystemMenus" "$META"
 exec > >(tee -a "$LOG") 2>&1
 
-echo "=== START $(date -u) ==="
+echo "=== START $(date -u) theme=$THEME ==="
 sw_vers
+if [ "$THEME" = "dark" ]; then
+  osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' >>"$LOG" 2>&1
+else
+  osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false' >>"$LOG" 2>&1
+fi
+sleep 1.5
 system_profiler SPDisplaysDataType > "$META/display.txt" 2>&1
 
 osascript -e 'tell application "Finder" to activate' >>"$LOG" 2>&1
@@ -545,6 +552,28 @@ sleep 1.5
 shot "05_Dialogs/Shut_Down_Confirm.full.png"
 esc
 sleep 1.0
+
+# ---------- 14 Dock menus ----------
+echo "=== DOCK ==="
+defaults write com.apple.dock autohide -bool false >>"$LOG" 2>&1
+killall Dock >>"$LOG" 2>&1
+sleep 2.5
+osascript -e 'tell application "Finder" to activate' >>"$LOG" 2>&1
+sleep 0.8
+for item in Finder Trash; do
+  osascript "$ROOT/dock_menu.applescript" "$OUT/02_Context/Dock_$item" "$item" "$SW" "$SH" >>"$META/dock.log" 2>&1
+  sleep 0.5
+done
+
+# ---------- 15 menus with no open windows ----------
+echo "=== NO-WINDOW MENUS ==="
+osascript -e 'tell application "Finder" to close every window' >>"$LOG" 2>&1
+sleep 1.2
+for m in File Edit View Window Help; do
+  esc; sleep 0.3
+  osascript "$ROOT/menu_capture.applescript" "$m" "$OUT/01_MenuBar/NoWindow_$m" normal "$SW" "$SH" >>"$META/menus.txt" 2>&1
+  echo "menu NoWindow $m done"
+done
 
 # ---------- inventory ----------
 find "$OUT" -type f | sed "s|$OUT/||" | sort > "$META/files.txt"
