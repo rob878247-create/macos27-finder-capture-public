@@ -81,27 +81,37 @@ sub_open() {
   [ -z "$rect" ] && return
   rect=$(printf '%s' "$rect" | tr -d ' ')
   IFS=',' read -r rx ry rw rh <<< "$rect"
-  local ocr="$META/ocr.txt"
-  # OCR the full-screen shot the parent menu crop was made from: the menu rect
-  # is then in the same coordinate space as the printed text centres.
-  "$ROOT/menutext" "${base}_full.png" "$rx" "$ry" "$rw" "$rh" > "$ocr" 2>>"$LOG"
+  local ow=$((rw + 16)) oh=$((rh + 16)) ocr="$META/ocr.txt"
+  local iw ih
+  iw=$(sips -g pixelWidth "${base}.png" 2>/dev/null | awk '/pixelWidth/{print $2}')
+  ih=$(sips -g pixelHeight "${base}.png" 2>/dev/null | awk '/pixelHeight/{print $2}')
+  if [ "$iw" != "$ow" ] || [ "$ih" != "$oh" ]; then
+    echo "BADBASE $(basename "$base") img=${iw}x${ih} want=${ow}x${oh}" >>"$META/context_rects.log"
+    return
+  fi
+  # OCR the padded crop itself with (0,0,w,h): no screen-coordinate ambiguity,
+  # the crop is exactly the image the menu rect describes.
+  "$ROOT/menutext" "${base}.png" 0 0 "$ow" "$oh" > "$ocr" 2>>"$LOG"
   echo "OCR $(basename "$base") $(wc -l < "$ocr" | tr -d ' ') lines" >>"$META/context_rects.log"
   # Match the label exactly first, then by prefix, then by substring; separators
   # and the coloured tag dots are not text so they can never shift the row.
-  local hy
-  hy=$(awk -F'\t' -v want="$sub" '
+  local hit hx hy
+  hit=$(awk -F'\t' -v want="$sub" '
     { t=$3; gsub(/^[^A-Za-z0-9]+/, "", t); gsub(/[^A-Za-z0-9]+$/, "", t) }
-    tolower(t)==tolower(want) { print $2; found=1; exit }
-    !pre && index(tolower(t), tolower(want))==1 { pre=$2 }
-    !inc && index(tolower(t), tolower(want))>0 { inc=$2 }
+    tolower(t)==tolower(want) { print; found=1; exit }
+    !pre && index(tolower(t), tolower(want))==1 { pre=$0 }
+    !inc && index(tolower(t), tolower(want))>0 { inc=$0 }
     END { if (!found) { if (pre) print pre; else if (inc) print inc } }
   ' "$ocr")
-  if [ -z "$hy" ]; then
+  if [ -z "$hit" ]; then
     echo "NOROW $(basename "$base") $sub" >>"$META/context_rects.log"
     sed 's/^/OCR /' "$ocr" >>"$META/context_rects.log"
     return
   fi
-  local x=$((rx + rw / 2)) dy rect2 r2 grew=0
+  hx=$(printf '%s' "$hit" | cut -f1)
+  hy=$(printf '%s' "$hit" | cut -f2)
+  hx=$((rx - 8 + hx)); hy=$((ry - 8 + hy))
+  local x=$hx dy rect2 r2 grew=0
   # Hover the OCR text centre; if the union does not grow (pointer landed on a
   # separator or row edge) nudge up/down until the submenu window appears.
   for dy in 0 -6 6 -12 12 -18 18; do
