@@ -25,9 +25,6 @@ killall Dock >>"$LOG" 2>&1
 sleep 1.5
 caffeinate -d -i -m -s >>"$LOG" 2>&1 &
 
-osascript -e 'tell application "Finder" to activate' >>"$LOG" 2>&1
-osascript -e 'tell application "Finder" to close every window' >>"$LOG" 2>&1
-sleep 0.8
 mkdir -p "$HOME/FinderCaptureDemo/Projects" "$HOME/FinderCaptureDemo/Archive"
 printf 'menu capture demo\n' > "$HOME/FinderCaptureDemo/Notes.txt"
 screencapture -x -R100,100,480,320 "$HOME/FinderCaptureDemo/Sample.png" >>"$LOG" 2>&1
@@ -40,12 +37,24 @@ SH=$(printf '%s' "$DB" | awk -F', *' '{print $4}')
 WX=$((SW/10)); WY=$((SH/10)); WW=$((SW*3/5)); WH=$((SH*3/4))
 echo "SCREEN ${SW}x${SH} WINDOW ${WX},${WY} ${WW}x${WH}"
 
+osascript -e 'tell application "Finder" to close every window' >>"$LOG" 2>&1
+sleep 0.8
+open "$HOME/FinderCaptureDemo" >>"$LOG" 2>&1
+sleep 1.8
+osascript -e "tell application \"Finder\" to set bounds of front window to {$WX, $WY, $((WX+WW)), $((WY+WH))}" >>"$LOG" 2>&1
+osascript -e 'tell application "Finder" to activate' >>"$LOG" 2>&1
+sleep 0.8
+
 ensure_window() {
-  open "$HOME/FinderCaptureDemo" >>"$LOG" 2>&1
-  sleep 1.4
+  local n
+  n=$(osascript -e 'tell application "Finder" to count windows' 2>/dev/null)
+  if [ "${n:-0}" = "0" ]; then
+    open "$HOME/FinderCaptureDemo" >>"$LOG" 2>&1
+    sleep 1.6
+  fi
   osascript -e "tell application \"Finder\" to set bounds of front window to {$WX, $WY, $((WX+WW)), $((WY+WH))}" >>"$LOG" 2>&1
   osascript -e 'tell application "Finder" to activate' >>"$LOG" 2>&1
-  sleep 0.7
+  sleep 0.6
 }
 
 select_notes() {
@@ -74,38 +83,55 @@ rec() {
 
 # ---------- actions ----------
 act_menu_file() {
-  osascript -e 'tell application "System Events" to tell process "Finder" to click menu bar item "File" of menu bar 1'
-  sleep 1.2
-  osascript -e 'tell application "System Events" to key code 53'
-  sleep 0.4
-}
-
-act_menu_share() {
   osascript <<'APPLESCRIPT'
 tell application "System Events"
   tell process "Finder"
     click menu bar item "File" of menu bar 1
-    delay 0.5
-    click menu item "Share" of menu 1 of menu bar item "File" of menu bar 1
+    delay 1.5
+    key code 53
   end tell
 end tell
 APPLESCRIPT
-  sleep 1.2
+}
+
+act_menu_sort_submenu() {
+  osascript <<APPLESCRIPT
+tell application "System Events"
+  tell process "Finder"
+    click menu bar item "View" of menu bar 1
+    delay 0.5
+    set p to position of menu item "Sort By" of menu 1 of menu bar item "View" of menu bar 1
+    set s to size of menu item "Sort By" of menu 1 of menu bar item "View" of menu bar 1
+    set mx to (item 1 of p) + 40
+    set my to (item 2 of p) + ((item 2 of s) / 2)
+    do shell script quoted form of "$ROOT/uiclick" & " move " & mx & " " & my
+    delay 1.3
+    key code 53
+    delay 0.2
+    key code 53
+  end tell
+end tell
+APPLESCRIPT
+}
+
+act_ctx_window() {
+  "$ROOT/uiclick" right $((WX+WW-200)) $((WY+WH-160))
+  sleep 1.4
   osascript -e 'tell application "System Events" to key code 53'
-  sleep 0.2
-  osascript -e 'tell application "System Events" to key code 53'
+  sleep 0.3
 }
 
 act_ctx_desktop() {
-  "$ROOT/uiclick" right $((SW-90)) $((SH-80))
-  sleep 1.3
+  "$ROOT/uiclick" right $((SW-140)) $((SH-420))
+  sleep 1.4
   osascript -e 'tell application "System Events" to key code 53'
+  sleep 0.3
 }
 
 act_quicklook() {
   select_notes
   osascript -e 'tell application "System Events" to key code 49'
-  sleep 1.5
+  sleep 1.6
   osascript -e 'tell application "System Events" to key code 49'
   sleep 0.3
 }
@@ -113,8 +139,10 @@ act_quicklook() {
 act_view_switch() {
   osascript -e 'tell application "System Events" to keystroke "1" using command down'
   sleep 0.7
+  osascript -e 'tell application "System Events" to keystroke "2" using command down'
+  sleep 0.7
   osascript -e 'tell application "System Events" to keystroke "3" using command down'
-  sleep 0.8
+  sleep 0.7
   osascript -e 'tell application "System Events" to keystroke "4" using command down'
   sleep 0.7
 }
@@ -138,12 +166,6 @@ act_mission() {
 act_appexpose() {
   osascript -e 'tell application "System Events" to key code 125 using control down'
   sleep 1.5
-  osascript -e 'tell application "System Events" to key code 53'
-}
-
-act_controlcenter() {
-  osascript -e 'tell application "System Events" to tell process "ControlCenter" to click menu bar item 1 of menu bar 1'
-  sleep 1.4
   osascript -e 'tell application "System Events" to key code 53'
 }
 
@@ -171,9 +193,21 @@ APPLESCRIPT
 
 act_settings() {
   osascript -e 'tell application "System Events" to keystroke "," using command down'
-  sleep 1.5
-  osascript -e 'tell application "System Events" to keystroke "w" using command down'
-  sleep 0.5
+  sleep 2
+  osascript <<'APPLESCRIPT'
+tell application "System Events"
+  tell process "Finder"
+    try
+      click button 1 of window "Finder Settings"
+    on error
+      try
+        click button 1 of window 1
+      end try
+    end try
+  end tell
+end tell
+APPLESCRIPT
+  sleep 0.6
 }
 
 act_window_zoom() {
@@ -186,7 +220,10 @@ ensure_window
 rec Menu_File act_menu_file
 
 ensure_window
-rec Menu_Share_Submenu act_menu_share
+rec Menu_View_Sort_By act_menu_sort_submenu
+
+ensure_window
+rec Context_Menu_Window act_ctx_window
 
 ensure_window
 rec Context_Menu_Desktop act_ctx_desktop
@@ -197,7 +234,9 @@ sleep 0.8
 rec QuickLook_Open_Close act_quicklook
 
 ensure_window
-rec View_Switch_Icon_Column_Gallery act_view_switch
+osascript -e 'tell application "System Events" to keystroke "4" using command down' >>"$LOG" 2>&1
+sleep 0.6
+rec View_Switch_Gallery_List_Column act_view_switch
 
 ensure_window
 rec Window_Minimize act_minimize
@@ -214,9 +253,6 @@ rec Mission_Control act_mission
 
 ensure_window
 rec App_Expose act_appexpose
-
-ensure_window
-rec Control_Center act_controlcenter
 
 ensure_window
 rec Dock_Reveal act_dock_reveal
