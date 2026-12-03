@@ -34,6 +34,9 @@ on run argv
 			try
 				set res to res & "menus-of-window1=" & (count of menus of front window) & linefeed
 			end try
+			try
+				set res to res & "menus-of-scrollarea=" & (count of menus of scroll area 1 of front window) & linefeed
+			end try
 		end tell
 	end tell
 
@@ -57,7 +60,7 @@ on run argv
 			set res to res & "== A: CGEvent right ==" & linefeed
 			set pm to my probeMenus()
 			set res to res & pm & linefeed
-			set ft to my dumpKids(process "Finder", "  ", 0, 4)
+			set ft to my dumpKids(it, "  ", 0, 4)
 			set res to res & ft & linefeed
 		end tell
 	end tell
@@ -71,7 +74,7 @@ on run argv
 	tell application "System Events"
 		tell process "Finder"
 			try
-				set el to my elementAt(process "Finder", cx, cy, 0)
+				set el to my elementAt(it, cx, cy, 0)
 				if el is missing value then
 					set res to res & "no element at point" & linefeed
 				else
@@ -85,7 +88,7 @@ on run argv
 					do shell script "screencapture -x " & quoted form of (outDir & "/B_axshowmenu.png")
 					set pm to my probeMenus()
 					set res to res & pm & linefeed
-					set ft to my dumpKids(process "Finder", "  ", 0, 4)
+					set ft to my dumpKids(it, "  ", 0, 4)
 					set res to res & ft & linefeed
 				end if
 			on error e
@@ -183,7 +186,12 @@ on dumpKids(root, prefix, depth, maxDepth)
 					set d to description of k
 				end try
 				if d is missing value then set d to ""
-				set res to res & prefix & r & " [" & d & "]" & linefeed
+				set nm to ""
+				try
+					set nm to name of k
+				end try
+				if nm is missing value then set nm to ""
+				set res to res & prefix & r & " [" & d & "] name=" & nm & linefeed
 				set kidText to my dumpKids(k, prefix & "  ", depth + 1, maxDepth)
 				set res to res & kidText
 			end try
