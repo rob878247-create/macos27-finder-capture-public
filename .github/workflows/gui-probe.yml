@@ -1,0 +1,23 @@
+name: gui-probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe GUI
+        run: |
+          chmod +x probe.sh
+          ./probe.sh
+      - name: Upload probe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gui-probe
+          path: out
+          if-no-files-found: warn
+          retention-days: 7
