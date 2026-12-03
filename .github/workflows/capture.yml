@@ -42,6 +42,7 @@ jobs:
           xcrun swiftc -O uiclick.swift -o uiclick
           xcrun swiftc -O winlist.swift -o winlist
           xcrun swiftc -O menutext.swift -o menutext
+          xcrun swiftc -O rowy.swift -o rowy
           if [ "${{ inputs.mode }}" = "anim" ]; then xcrun swiftc -O vidframes.swift -o vidframes; fi
           chmod +x capture_all.sh capture_ctx.sh capture_anim.sh
           ./uiclick move 10 10 || true

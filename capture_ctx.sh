@@ -74,37 +74,36 @@ shot_ctx() {
 }
 
 sub_open() {
-  # $1 base, $2 submenu label, $3 keyboard index (0 = OCR only)
+  # $1 base, $2 submenu label, $3 keyboard index (0 = no keyboard)
   local base="$1" sub="$2" idx="${3:-0}" rect
   rect=$(menu_rect)
   [ -z "$rect" ] && return
   IFS=',' read -r rx ry rw rh <<< "$rect"
-  local hit=""
-  if [ "$sub" != "-" ]; then
-    "$ROOT/menutext" "${base}.png" 0 0 "$((rw+16))" "$((rh+16))" > "$META/ocr_rows.txt" 2>>"$LOG"
-    echo "OCR $(basename "$base") $(wc -l < "$META/ocr_rows.txt" | tr -d ' ') rows" >>"$META/context_rects.log"
-    hit=$(grep -i -m1 -- "$sub" "$META/ocr_rows.txt")
-  fi
-  if [ -n "$hit" ]; then
-    local cx cy
-    cx=$(printf '%s' "$hit" | cut -f1)
-    cy=$(printf '%s' "$hit" | cut -f2)
-    "$ROOT/uiclick" move "$((rx - 8 + cx))" "$((ry - 8 + cy))" >>"$LOG" 2>&1
-    echo "HOVER $(basename "$base") $sub -> $((rx - 8 + cx)),$((ry - 8 + cy))" >>"$META/context_rects.log"
-  elif [ "$idx" -gt 0 ] 2>/dev/null; then
+  if [ "$idx" -gt 0 ] 2>/dev/null; then
     local i=1
     osascript -e 'tell application "System Events" to key code 125' >>"$LOG" 2>&1
     while [ $i -lt "$idx" ]; do
       osascript -e 'tell application "System Events" to key code 125' >>"$LOG" 2>&1
       i=$((i+1))
     done
-    osascript -e 'tell application "System Events" to key code 124' >>"$LOG" 2>&1
-    echo "KEYS $(basename "$base") $sub index=$idx" >>"$META/context_rects.log"
+    sleep 0.45
+    # Find the blue highlighted row and hover it: hover opens submenus even
+    # when the right-arrow key does nothing (dynamic submenus).
+    screencapture -x "$META/hl.png" >>"$LOG" 2>&1
+    local hy
+    hy=$("$ROOT/rowy" "$META/hl.png" "$((rx-8))" "$((ry-8))" 2>>"$LOG")
+    if [ -n "$hy" ]; then
+      "$ROOT/uiclick" move "$((rx+70))" "$hy" >>"$LOG" 2>&1
+      echo "HOVER $(basename "$base") $sub index=$idx y=$hy" >>"$META/context_rects.log"
+    else
+      osascript -e 'tell application "System Events" to key code 124' >>"$LOG" 2>&1
+      echo "RIGHT $(basename "$base") $sub index=$idx (no highlight)" >>"$META/context_rects.log"
+    fi
   else
     echo "NOSUB $(basename "$base") $sub" >>"$META/context_rects.log"
     return
   fi
-  sleep 1.2
+  sleep 1.8
   local rect2
   rect2=$(menu_rect)
   [ -n "$rect2" ] && rect="$rect2"
@@ -173,15 +172,15 @@ rclick $((WX+WW-260)) $((WY+WH-140)); ctx "Window_View" "View" 3
 rclick $((WX+WW-260)) $((WY+WH-140)); ctx "Window_Clean_Up_By" "Clean Up By" 7
 
 echo "=== ROWS ==="
-rclick "$R1X" "$R1Y"; ctx "Folder" "Quick Actions" 12
+rclick "$R1X" "$R1Y"; ctx "Folder" "Quick Actions" 13
 rclick "$R3X" "$R3Y"; ctx "File" "Open With" 2
-rclick "$R3X" "$R3Y"; ctx "File_Tags" "Tags" 12
-rclick "$R3X" "$R3Y"; ctx "File_Quick_Actions" "Quick Actions" 13
+rclick "$R3X" "$R3Y"; ctx "File_Tags" "Tags" 13
+rclick "$R3X" "$R3Y"; ctx "File_Quick_Actions" "Quick Actions" 14
 
 echo "=== MULTIPLE ==="
 "$ROOT/uiclick" click "$R1X" "$R1Y" >>"$LOG" 2>&1
 "$ROOT/uiclick" cmdclick "$R2X" "$R2Y" >>"$LOG" 2>&1
-rclick "$R2X" "$R2Y"; ctx "Multiple" "Quick Actions" 13
+rclick "$R2X" "$R2Y"; ctx "Multiple" "Quick Actions" 14
 
 echo "=== SIDEBAR / HEADER / PATH ==="
 rclick $((WX+95)) $((WY+320)); ctx "Sidebar"
