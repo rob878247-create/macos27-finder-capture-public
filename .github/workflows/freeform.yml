@@ -1,0 +1,65 @@
+name: freeform
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner label"
+        required: true
+        default: xcode-27
+        type: choice
+        options:
+          - xcode-27
+          - xcode-27-xlarge
+          - macos-26
+          - macos-15
+      mode:
+        description: "Capture mode"
+        required: true
+        default: probe
+        type: choice
+        options:
+          - probe
+      theme:
+        description: "Appearance"
+        required: true
+        default: light
+        type: choice
+        options:
+          - light
+          - dark
+
+jobs:
+  capture:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile helpers
+        run: |
+          xcrun swiftc -O uiclick.swift -o uiclick
+          xcrun swiftc -O winlist.swift -o winlist
+          xcrun swiftc -O menutext.swift -o menutext
+          xcrun swiftc -O rowy.swift -o rowy
+          xcrun swiftc -O itemrows.swift -o itemrows
+          chmod +x freeform/*.sh
+          ./uiclick move 10 10 || true
+      - name: Probe Freeform
+        if: inputs.mode == 'probe'
+        env:
+          THEME: ${{ inputs.theme }}
+        run: ./freeform/probe.sh
+      - name: System info
+        if: always()
+        run: |
+          mkdir -p "freeform/out/_meta"
+          sw_vers > "freeform/out/_meta/os.txt"
+          system_profiler SPDisplaysDataType >> "freeform/out/_meta/os.txt" 2>&1 || true
+      - name: Upload captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: freeform-${{ inputs.mode }}-${{ inputs.theme }}-${{ inputs.runner }}-${{ github.run_number }}
+          path: freeform/out
+          if-no-files-found: warn
+          retention-days: 14
