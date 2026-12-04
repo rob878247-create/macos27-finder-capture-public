@@ -24,6 +24,7 @@ on:
           - fix
           - anim
           - gaps
+          - probe
       theme:
         description: "Appearance"
         required: true
@@ -47,7 +48,7 @@ jobs:
           xcrun swiftc -O rowy.swift -o rowy
           xcrun swiftc -O itemrows.swift -o itemrows
           if [ "${{ inputs.mode }}" = "anim" ]; then xcrun swiftc -O vidframes.swift -o vidframes; fi
-          chmod +x capture_all.sh capture_ctx.sh capture_fix.sh capture_anim.sh capture_gaps.sh
+          chmod +x capture_all.sh capture_ctx.sh capture_fix.sh capture_anim.sh capture_gaps.sh capture_probe_windows.sh
           ./uiclick move 10 10 || true
       - name: Capture Finder UI (static)
         if: inputs.mode == 'static'
@@ -74,6 +75,11 @@ jobs:
         env:
           THEME: ${{ inputs.theme }}
         run: ./capture_gaps.sh
+      - name: Probe window geometry
+        if: inputs.mode == 'probe'
+        env:
+          THEME: ${{ inputs.theme }}
+        run: ./capture_probe_windows.sh
       - name: Dump AX tree
         if: always()
         run: |
