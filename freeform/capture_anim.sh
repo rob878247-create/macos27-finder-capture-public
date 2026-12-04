@@ -1,0 +1,344 @@
+#!/bin/bash
+# Record Freeform UI transitions at 24 fps for one appearance.
+# Usage: THEME=light|dark ./freeform/capture_anim.sh
+# Output: freeform/out/anim/<Light|Dark>/<Name>/{clip.mov,frames/frame_00001.png,...}
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$ROOT/.." && pwd)"
+THEME="${THEME:-light}"
+if [ "$THEME" = "dark" ]; then THEME_DIR="Dark"; else THEME_DIR="Light"; fi
+OUT="$ROOT/out/anim/$THEME_DIR"
+META="$ROOT/out/_meta_anim_$THEME"
+mkdir -p "$OUT" "$META"
+exec > >(tee -a "$META/anim.log") 2>&1
+
+echo "=== FREEFORM ANIM $(date -u) theme=$THEME ==="
+sw_vers
+if [ "$THEME" = "dark" ]; then
+  osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'
+else
+  osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false'
+fi
+sleep 1.5
+defaults write com.apple.dock autohide -bool true >/dev/null 2>&1
+defaults write com.apple.dock show-recents -bool false >/dev/null 2>&1
+killall Dock >/dev/null 2>&1
+sleep 1.5
+
+DB=$(osascript -e 'tell application "Finder" to get bounds of window of desktop' 2>/dev/null)
+SW=$(printf '%s' "$DB" | awk -F', *' '{print $3}'); SH=$(printf '%s' "$DB" | awk -F', *' '{print $4}')
+[ -z "${SW:-}" ] && SW=1024
+[ -z "${SH:-}" ] && SH=768
+echo "SCREEN ${SW}x${SH}"
+
+esc() { osascript -e 'tell application "System Events" to key code 53' >/dev/null 2>&1; sleep 0.35; }
+esc2() { esc; esc; }
+click() { "$REPO/uiclick" click "$1" "$2" >/dev/null 2>&1; }
+dbl() { "$REPO/uiclick" dblclick "$1" "$2" >/dev/null 2>&1; }
+right() { "$REPO/uiclick" right "$1" "$2" >/dev/null 2>&1; }
+drag() { "$REPO/uiclick" drag "$1" "$2" "$3" "$4" >/dev/null 2>&1; }
+
+click_button() {
+  local label="$1"
+  osascript <<APPLESCRIPT >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  try
+    click button "$label" of sheet 1 of front window
+  on error
+    try
+      click button "$label" of front window
+    end try
+  end try
+end tell
+APPLESCRIPT
+  sleep 0.5
+}
+close_panel() {
+  local label="$1"
+  osascript <<APPLESCRIPT >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  try
+    click button 1 of window "$label"
+  on error
+    try
+      click button 1 of window 1
+    end try
+  end try
+end tell
+APPLESCRIPT
+  sleep 0.5
+}
+normalize_window() {
+  osascript <<'APPLESCRIPT' >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  try
+    set position of front window to {12, 31}
+    set size of front window to {1000, 677}
+  end try
+end tell
+APPLESCRIPT
+  sleep 0.6
+}
+cleanup_objects() {
+  esc2
+  for i in 1 2 3 4 5 6; do
+    osascript -e 'tell application "System Events" to keystroke "z" using command down' >/dev/null 2>&1
+    sleep 0.2
+  done
+  esc2
+}
+menu_click() {
+  local menu="$1" item="$2"
+  osascript <<APPLESCRIPT >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  click menu bar item "$menu" of menu bar 1
+  delay 0.35
+  click menu item "$item" of menu 1 of menu bar item "$menu" of menu bar 1
+end tell
+APPLESCRIPT
+  sleep 0.5
+}
+menu_sub() {
+  local menu="$1" sub="$2" item="$3"
+  osascript <<APPLESCRIPT >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  click menu bar item "$menu" of menu bar 1
+  delay 0.35
+  click menu item "$sub" of menu 1 of menu bar item "$menu" of menu bar 1
+  delay 0.35
+  click menu item "$item" of menu 1 of menu item "$sub" of menu 1 of menu bar item "$menu" of menu bar 1
+end tell
+APPLESCRIPT
+  sleep 0.5
+}
+
+rec() {
+  local name="$1" dur="$2"; shift 2
+  local dir="$OUT/$name"
+  mkdir -p "$dir/frames"
+  screencapture -V "$dur" "$dir/clip.mov" >/dev/null 2>&1 &
+  local pid=$!
+  sleep 0.9
+  "$@" >/dev/null 2>&1
+  wait $pid
+  "$ROOT/../vidframes" "$dir/clip.mov" "$dir/frames" 24 >/dev/null 2>&1
+  local n
+  n=$(find "$dir/frames" -name '*.png' | wc -l | tr -d ' ')
+  echo "ANIM $name frames=$n"
+  sleep 0.4
+}
+
+# ---------------------------------------------------------------- prepare
+echo "=== PREPARE ==="
+open -a Freeform
+sleep 4
+click $((SW/2)) $((SH-95)); sleep 3
+click_button "Continue"; sleep 2
+click 700 300; sleep 0.8
+click $((SW/2)) 443; sleep 1.4
+esc2
+osascript <<'APPLESCRIPT' >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  try
+    click button "OK" of front window
+  end try
+end tell
+APPLESCRIPT
+sleep 0.5
+click 330 57; sleep 0.6
+osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
+osascript -e 'tell application "System Events" to keystroke "Freeform Demo"' >/dev/null 2>&1
+sleep 0.3
+osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
+sleep 1.0
+normalize_window
+screencapture -x -R100,100,260,180 /tmp/ff_sample.png >/dev/null 2>&1 || true
+
+# ---------------------------------------------------------------- actions
+act_menu_file() {
+  osascript <<'APPLESCRIPT'
+tell application "System Events" to tell process "Freeform"
+  click menu bar item "File" of menu bar 1
+  delay 1.5
+  key code 53
+end tell
+APPLESCRIPT
+}
+act_menu_shape() {
+  osascript <<APPLESCRIPT
+tell application "System Events" to tell process "Freeform"
+  click menu bar item "Insert" of menu bar 1
+  delay 0.5
+  set p to position of menu item "Shape" of menu 1 of menu bar item "Insert" of menu bar 1
+  set s to size of menu item "Shape" of menu 1 of menu bar item "Insert" of menu bar 1
+  do shell script quoted form of "$REPO/uiclick" & " move " & ((item 1 of p) + 40) & " " & ((item 2 of p) + ((item 2 of s) / 2))
+  delay 1.6
+  key code 53
+  delay 0.2
+  key code 53
+end tell
+APPLESCRIPT
+}
+act_ctx_canvas() {
+  right 850 560; sleep 1.6; esc
+}
+act_sticky() {
+  click 655 57; sleep 1.6; esc
+}
+act_shape() {
+  menu_sub Insert Shape "Rectangle"; sleep 1.5; esc
+}
+act_text() {
+  click 564 57; sleep 0.8
+  osascript -e 'tell application "System Events" to keystroke "Freeform"' >/dev/null 2>&1
+  sleep 1.0
+  esc
+}
+act_table() {
+  click 700 57; sleep 1.6; esc
+}
+act_drawing() {
+  click 518 57; sleep 1.0
+  drag 430 300 650 470
+  sleep 1.0
+  esc
+  click 518 57; sleep 0.4
+}
+act_sidebar() {
+  click 225 57; sleep 1.2
+  click 225 57; sleep 1.2
+}
+act_zoom() {
+  osascript -e 'tell application "System Events" to keystroke "+" using command down' >/dev/null 2>&1
+  sleep 0.8
+  osascript -e 'tell application "System Events" to keystroke "+" using command down' >/dev/null 2>&1
+  sleep 1.0
+  osascript -e 'tell application "System Events" to keystroke "0" using command down' >/dev/null 2>&1
+}
+act_library() {
+  click 278 57; sleep 1.8
+  esc; sleep 1.0
+}
+act_library_views() {
+  click 278 57; sleep 1.6
+  click 651 57; sleep 1.2
+  click 611 57; sleep 1.2
+  esc; sleep 0.8
+}
+act_tab() {
+  menu_click View "Show Tab Bar"; sleep 0.8
+  osascript -e 'tell application "System Events" to keystroke "t" using command down' >/dev/null 2>&1
+  sleep 1.6
+}
+act_fullscreen() {
+  osascript -e 'tell application "System Events" to keystroke "f" using {command down, control down}' >/dev/null 2>&1
+  sleep 2.0
+  osascript -e 'tell application "System Events" to keystroke "f" using {command down, control down}' >/dev/null 2>&1
+  sleep 1.8
+}
+act_hub() {
+  click 474 57; sleep 2.6
+  osascript -e 'tell application "System Events" to keystroke "w" using command down' >/dev/null 2>&1
+  sleep 1.2
+  esc
+}
+act_colors() {
+  menu_click Format "Show Colors"; sleep 2.0
+  close_panel "Colors"
+}
+act_scene() {
+  menu_sub View Scenes "Add Scene"; sleep 1.2
+  click_button "Add Scene"; sleep 1.6
+  click 416 673; sleep 1.4
+  click 416 673; sleep 0.6
+}
+act_move_resize() {
+  click 655 57; sleep 1.2
+  drag 512 384 380 300; sleep 1.2
+  drag 440 300 560 420; sleep 1.2
+  esc
+}
+act_share() {
+  click 948 57; sleep 1.8
+  click_button "Cancel"; sleep 0.8
+}
+act_theme() {
+  if [ "$THEME" = "dark" ]; then
+    osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false' >/dev/null 2>&1
+    sleep 1.6
+    osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' >/dev/null 2>&1
+  else
+    osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' >/dev/null 2>&1
+    sleep 1.6
+    osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false' >/dev/null 2>&1
+  fi
+  sleep 1.4
+}
+
+# ---------------------------------------------------------------- record
+rec Menu_File 3 act_menu_file
+normalize_window
+
+rec Menu_Insert_Shape_Submenu 3 act_menu_shape
+normalize_window
+
+rec Context_Canvas 3 act_ctx_canvas
+normalize_window
+
+rec Insert_Sticky_Note 3 act_sticky
+cleanup_objects
+
+rec Insert_Shape 3 act_shape
+cleanup_objects
+
+rec Insert_Text_Box 3 act_text
+cleanup_objects
+
+rec Insert_Table 3 act_table
+cleanup_objects
+
+rec Drawing_Stroke 3 act_drawing
+cleanup_objects
+
+rec Sidebar_Toggle 3 act_sidebar
+normalize_window
+
+rec Zoom_In_Out 3 act_zoom
+osascript -e 'tell application "System Events" to keystroke "0" using command down' >/dev/null 2>&1
+sleep 0.5
+
+rec Library_Open_Close 3 act_library
+normalize_window
+
+rec Library_View_Switch 3 act_library_views
+normalize_window
+
+rec Tab_New 3 act_tab
+click 350 97; sleep 0.8
+menu_click View "Show Tab Bar"; sleep 0.8
+esc2
+
+rec FullScreen_Toggle 3 act_fullscreen
+normalize_window
+
+rec ContentHub_Open_Close 3 act_hub
+normalize_window
+
+rec Colors_Panel 3 act_colors
+normalize_window
+
+rec Scene_Add 3 act_scene
+esc2
+
+rec Object_Move_Resize 3 act_move_resize
+cleanup_objects
+
+rec Share_Dialog 3 act_share
+esc2
+
+rec Theme_Switch 3 act_theme
+normalize_window
+
+echo "=== ANIM DONE $(date -u) ==="
+find "$OUT" -type f | sed "s|$OUT/||" | sort > "$META/files.txt"
+find "$OUT" -name 'frame_*.png' | wc -l
