@@ -28,8 +28,8 @@ on run argv
 			if geom is not "" then exit repeat
 			delay 0.35
 		end repeat
-		do shell script "screencapture -x " & quoted form of (outBase & "_full.png")
 		if geom is not "" then
+			do shell script "screencapture -x " & quoted form of (outBase & "_full.png")
 			set AppleScript's text item delimiters to ","
 			set parts to text items of geom
 			set AppleScript's text item delimiters to ""

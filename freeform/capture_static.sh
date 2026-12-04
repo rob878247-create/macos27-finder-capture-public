@@ -157,6 +157,24 @@ end tell
 APPLESCRIPT
   sleep 0.5
 }
+dismiss_banner() {
+  osascript <<'APPLESCRIPT' >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  try
+    click button "OK" of front window
+  on error
+    try
+      click button "OK" of sheet 1 of front window
+    end try
+  end try
+end tell
+APPLESCRIPT
+  sleep 0.3
+  # The premium banner's OK sits at the top-right of the board; AX windows
+  # are not exposed on this runner, so use the known position as fallback.
+  click 964 110; sleep 0.4
+  esc; sleep 0.3
+}
 normalize_window() {
   osascript <<'APPLESCRIPT' >/dev/null 2>&1
 tell application "System Events" to tell process "Freeform"
@@ -177,11 +195,36 @@ cleanup_objects() {
   esc2
 }
 ctx() {
-  local area="$1" name="$2" sub="${3:-}"
+  local area="$1" name="$2" sub="${3:-}" idx="${4:-0}"
   local dir="$OUT/$area/$THEME_DIR"
   mkdir -p "$dir"
-  osascript "$ROOT/ff_context_capture.applescript" "$dir/$name" "$sub" "$SW" "$SH" > "$META/ctx_${name}.txt" 2>&1
-  echo "CTX $area/$name sub=$sub :: $(tail -1 "$META/ctx_${name}.txt" 2>/dev/null)"
+  osascript "$ROOT/ff_context_capture.applescript" "$dir/$name" "$REPO" "" "$SW" "$SH" > "$META/ctx_${name}.txt" 2>&1
+  echo "CTX $area/$name :: $(tail -1 "$META/ctx_${name}.txt" 2>/dev/null)"
+  if [ -n "$sub" ] && [ "$idx" -gt 0 ]; then
+    for _ in $(seq 1 "$idx"); do
+      osascript -e 'tell application "System Events" to key code 125' >/dev/null 2>&1
+      sleep 0.12
+    done
+    osascript -e 'tell application "System Events" to key code 124' >/dev/null 2>&1
+    sleep 1.1
+    osascript "$ROOT/ff_context_capture.applescript" "$dir/${name}__${sub}" "$REPO" "$sub" "$SW" "$SH" > "$META/ctx_${name}__${sub}.txt" 2>&1
+    echo "CTXSUB $area/$name/$sub :: $(tail -1 "$META/ctx_${name}__${sub}.txt" 2>/dev/null)"
+    osascript -e 'tell application "System Events" to key code 53' >/dev/null 2>&1
+    sleep 0.4
+  fi
+}
+close_card() {
+  local g x y w h
+  g=$("$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
+  [ -z "$g" ] && { esc; sleep 0.4; return; }
+  IFS=, read -r x y w h <<< "$g"
+  click $((x + w - 85)) $((y + h - 39)); sleep 1.2
+  g=$("$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
+  if [ -n "$g" ]; then
+    osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
+    sleep 1.0
+  fi
+  esc; sleep 0.4
 }
 insert_text() {
   click 564 57; sleep 1.0
@@ -232,6 +275,7 @@ osascript -e 'tell application "System Events" to keystroke "Freeform Demo"' >/d
 sleep 0.3
 osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
 sleep 1.0
+close_card
 normalize_window
 # sample image for the image states
 screencapture -x -R100,100,260,180 /tmp/ff_sample.png >/dev/null 2>&1 || true
@@ -293,42 +337,39 @@ sleep 2.0
 normalize_window
 shot 03_Windows Board_Windowed win
 
-# new folder on board
-click 184 57; sleep 1.0
-shot 04_Dialogs Board_NewFolder_Dialog sheet
-click_button "Cancel"; sleep 0.6
+# share (borderless Freeform window, not a sheet)
+click 948 57; sleep 2.2
+shot 04_Dialogs Board_Share_iCloud dialog
+esc; sleep 1.2
 
-# share
-click 948 57; sleep 1.8
-shot 04_Dialogs Board_Share_iCloud sheet
-click_button "Cancel"; sleep 0.6
-
-# export / print
-menu_click File "Export Board as PDF…"; sleep 2.2
+# export / print (save panel and print sheet are attached to the board)
+menu_click File "Export Board as PDF…"; sleep 2.6
 shot 04_Dialogs Board_Export_PDF sheet
-click_button "Cancel"; sleep 0.8
-menu_click File "Print Board…"; sleep 2.5
-shot 04_Dialogs Board_Print dialog
-click_button "Cancel"; sleep 1.0
+esc; sleep 1.4
+menu_click File "Print Board…"; sleep 3.0
+shot 04_Dialogs Board_Print sheet
+esc; sleep 1.6
 esc; sleep 0.4
 
 # insert dialogs
-menu_click Insert "Generate Image"; sleep 2.0
+menu_click Insert "Generate Image"; sleep 2.2
 shot 04_Dialogs Insert_Generate_Image sheet
-click_button "Cancel"; sleep 0.8
-menu_click Insert "Link"; sleep 1.4
+esc; sleep 1.2
+menu_click Insert "Link"; sleep 1.6
 shot 04_Dialogs Insert_Link sheet
-click_button "Cancel"; sleep 0.8
-menu_click Insert "Choose File"; sleep 2.5
+esc; sleep 1.2
+menu_click Insert "Choose File"; sleep 2.8
 shot 04_Dialogs Insert_Choose_File sheet
-click_button "Cancel"; sleep 1.0
+esc; sleep 1.4
 esc
 
 # object states and context menus
 echo "=== OBJECTS ==="
 insert_sticky
+esc; sleep 0.4
+click 620 380; sleep 0.5
 shot 03_Windows Board_Sticky_Selected win
-right 512 384; sleep 0.9
+right 620 380; sleep 0.9
 ctx 02_Context Sticky_Note
 esc2
 cleanup_objects
@@ -342,15 +383,15 @@ cleanup_objects
 
 insert_text
 esc; sleep 0.4
-click 512 384; sleep 0.4
+click 620 380; sleep 0.5
 shot 03_Windows Board_Text_Selected win
-right 512 384; sleep 0.9
+right 620 380; sleep 0.9
 ctx 02_Context Text_Box
 esc2
-# text editing context menu
-dbl 512 384; sleep 0.8
-right 512 384; sleep 0.9
-ctx 02_Context Text_Editing
+# text editing context menu with AutoFill submenu
+dbl 620 380; sleep 0.8
+right 620 380; sleep 0.9
+ctx 02_Context Text_Editing AutoFill 4
 esc2
 cleanup_objects
 
@@ -403,27 +444,12 @@ cleanup_objects
 echo "=== SCENES ==="
 menu_sub View Scenes "Add Scene"; sleep 1.4
 shot 04_Dialogs Board_Empty_Scene sheet
-click_button "Add Scene"; sleep 1.8
+click 512 422; sleep 1.8
 shot 03_Windows Board_Scene_Added win
 click 416 673; sleep 1.2
 shot 03_Windows Board_Scene_Navigator win
 click 416 673; sleep 0.8
 esc2
-
-# about / privacy / welcome / what's new
-echo "=== APP DIALOGS ==="
-app_menu "About Freeform"; sleep 1.2
-shot 04_Dialogs About_Freeform dialog
-esc; sleep 0.8
-app_menu "Privacy & Analytics"; sleep 1.8
-shot 04_Dialogs Privacy_Analytics sheet
-click_button "Done"; sleep 0.8
-menu_click Help "Welcome to Freeform"; sleep 1.8
-shot 04_Dialogs Welcome_to_Freeform dialog
-esc; sleep 0.8
-menu_click Help "What’s New in Freeform"; sleep 1.8
-shot 04_Dialogs Whats_New dialog
-esc; sleep 0.8
 
 # panels
 echo "=== PANELS ==="
@@ -447,15 +473,18 @@ for x in 406 499 539 579 619; do
   click $x 106; sleep 1.4
   shot 03_Windows "Window_ContentHub_Tab_${x}" dialog
 done
-# try to close it cleanly
-osascript -e 'tell application "System Events" to keystroke "w" using command down' >/dev/null 2>&1
-sleep 1.2
-if "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {print $5}' | grep -q '^112,38,800,652'; then
-  click 30 68; sleep 1.0
-fi
-if "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {print $5}' | grep -q '^112,38,800,652'; then
-  esc; sleep 0.6
-fi
+# close the hub (unnamed dialog window; cmd+w is the reliable path)
+hub_open() {
+  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=700 && a[3]<=900 && a[4]>=600) {print $1; exit}}'
+}
+for attempt in 1 2 3; do
+  [ -z "$(hub_open)" ] && break
+  osascript -e 'tell application "System Events" to keystroke "w" using command down' >/dev/null 2>&1
+  sleep 1.3
+  [ -n "$(hub_open)" ] && esc
+  sleep 0.8
+done
+dismiss_banner
 shot 03_Windows Board_After_ContentHub win
 esc2
 
@@ -493,13 +522,13 @@ shot 03_Windows Library_Search_Empty win
 osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
 osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
 sleep 0.8
-# new folder
-click 184 57; sleep 1.2
-shot 04_Dialogs Library_NewFolder_Dialog sheet
-click_button "Cancel"; sleep 0.8
+# new folder (File > New Folder; enabled in the library, disabled on a board)
+menu_click File "New Folder"; sleep 1.6
+shot 04_Dialogs Library_NewFolder_Dialog dialog
+esc; sleep 1.0
 # card context + Move to submenu
 right 400 220; sleep 1.0
-ctx 02_Context Library_Card "Move to"
+ctx 02_Context Library_Card Move_to 3
 esc2
 # tab bar in library
 menu_click View "Show Tab Bar"; sleep 1.0
@@ -555,6 +584,22 @@ insert_image
 osascript "$ROOT/ff_menu_capture.applescript" Format "$MB/Format_Image_Selected" normal keep "$SW" "$SH" > "$META/menu_format_image.txt" 2>&1
 esc2
 cleanup_objects
+
+# about / privacy / welcome / what's new (last: What's New can block the board)
+echo "=== APP DIALOGS ==="
+app_menu "About Freeform"; sleep 1.4
+shot 04_Dialogs About_Freeform dialog
+esc; sleep 1.0
+app_menu "Privacy & Analytics"; sleep 2.0
+shot 04_Dialogs Privacy_Analytics sheet
+esc; sleep 1.2
+menu_click Help "Welcome to Freeform"; sleep 2.2
+shot 04_Dialogs Welcome_to_Freeform dialog
+close_card
+menu_click Help "What’s New in Freeform"; sleep 2.2
+shot 04_Dialogs Whats_New dialog
+close_card
+esc2
 
 echo "=== STATIC DONE $(date -u) ==="
 find "$OUT" -type f | sed "s|$OUT/||" | sort > "$META/files.txt"
