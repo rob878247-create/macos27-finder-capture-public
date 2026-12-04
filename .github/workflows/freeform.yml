@@ -52,6 +52,7 @@ jobs:
           xcrun swiftc -O menutext.swift -o menutext
           xcrun swiftc -O rowy.swift -o rowy
           xcrun swiftc -O itemrows.swift -o itemrows
+          xcrun swiftc -O vidframes.swift -o vidframes
           chmod +x freeform/*.sh
           ./uiclick move 10 10 || true
       - name: Probe Freeform
