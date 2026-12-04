@@ -1,4 +1,4 @@
-#!/bin/bash
+﻿#!/bin/bash
 # Capture the complete Freeform static state set for one appearance.
 # Usage: THEME=light|dark ./freeform/capture_static.sh
 # Output: freeform/out/collection/<area>/<Light|Dark>/...
@@ -38,6 +38,11 @@ move() { "$REPO/uiclick" move "$1" "$2" >/dev/null 2>&1; }
 front_wid() {
   "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {print $1; exit}'
 }
+overlay_wid() {
+  # Panels and the Content Hub are layer-3 Freeform windows; ordinary dialogs
+  # and the board are layer 0. Prefer a large overlay when one is frontmost.
+  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2>=1 && $2<100 {split($5,a,","); if (a[3]>=100 && a[4]>=100) {print $1; exit}}'
+}
 front_geom() {
   osascript <<'APPLESCRIPT' 2>/dev/null
 tell application "System Events" to tell process "Freeform"
@@ -72,8 +77,16 @@ shot() {
   screencapture -x "$dir/${name}.full.png"
   local geom="" wid=""
   case "$mode" in
-    win|dialog)
+    win)
       wid=$(front_wid)
+      if [ -n "$wid" ]; then
+        screencapture -x -o -l "$wid" "$dir/${name}.png" 2>/dev/null || true
+      fi
+      geom=$(front_geom)
+      ;;
+    dialog)
+      wid=$(overlay_wid)
+      [ -z "$wid" ] && wid=$(front_wid)
       if [ -n "$wid" ]; then
         screencapture -x -o -l "$wid" "$dir/${name}.png" 2>/dev/null || true
       fi
@@ -344,22 +357,22 @@ esc; sleep 1.2
 
 # export / print (save panel and print sheet are attached to the board)
 menu_click File "Export Board as PDF…"; sleep 2.6
-shot 04_Dialogs Board_Export_PDF sheet
+shot 04_Dialogs Board_Export_PDF dialog
 esc; sleep 1.4
 menu_click File "Print Board…"; sleep 3.0
-shot 04_Dialogs Board_Print sheet
+shot 04_Dialogs Board_Print dialog
 esc; sleep 1.6
 esc; sleep 0.4
 
 # insert dialogs
 menu_click Insert "Generate Image"; sleep 2.2
-shot 04_Dialogs Insert_Generate_Image sheet
+shot 04_Dialogs Insert_Generate_Image dialog
 esc; sleep 1.2
 menu_click Insert "Link"; sleep 1.6
-shot 04_Dialogs Insert_Link sheet
+shot 04_Dialogs Insert_Link dialog
 esc; sleep 1.2
 menu_click Insert "Choose File"; sleep 2.8
-shot 04_Dialogs Insert_Choose_File sheet
+shot 04_Dialogs Insert_Choose_File dialog
 esc; sleep 1.4
 esc
 
@@ -443,7 +456,7 @@ cleanup_objects
 # scenes
 echo "=== SCENES ==="
 menu_sub View Scenes "Add Scene"; sleep 1.4
-shot 04_Dialogs Board_Empty_Scene sheet
+shot 04_Dialogs Board_Empty_Scene dialog
 click 512 422; sleep 1.8
 shot 03_Windows Board_Scene_Added win
 click 416 673; sleep 1.2
@@ -591,7 +604,7 @@ app_menu "About Freeform"; sleep 1.4
 shot 04_Dialogs About_Freeform dialog
 esc; sleep 1.0
 app_menu "Privacy & Analytics"; sleep 2.0
-shot 04_Dialogs Privacy_Analytics sheet
+shot 04_Dialogs Privacy_Analytics dialog
 esc; sleep 1.2
 menu_click Help "Welcome to Freeform"; sleep 2.2
 shot 04_Dialogs Welcome_to_Freeform dialog

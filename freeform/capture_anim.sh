@@ -326,6 +326,7 @@ rec Library_Open_Close 4 act_library
 normalize_window
 
 rec Library_View_Switch 4 act_library_views
+dbl 400 220; sleep 1.6
 normalize_window
 
 rec Tab_New 4 act_tab
