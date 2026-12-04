@@ -214,6 +214,7 @@ cleanup_objects() {
   # Select everything on the board and delete it. Undo is unreliable after
   # many operations, so this keeps every state starting from a clean canvas.
   esc2
+  click 850 560; sleep 0.4
   osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
   sleep 0.3
   osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
@@ -284,7 +285,10 @@ close_card() {
   esc; sleep 0.4
 }
 insert_text() {
-  menu_click Insert "Text Box"; sleep 1.0
+  menu_click Insert "Text Box"; sleep 0.6
+  osascript -e 'tell application "System Events" to keystroke "Freeform text"' >/dev/null 2>&1
+  sleep 0.4
+  esc; sleep 0.3
 }
 insert_shape() {
   menu_sub Insert Shape "Rectangle"; sleep 1.0
@@ -429,47 +433,47 @@ esc
 echo "=== OBJECTS ==="
 insert_sticky
 esc; sleep 0.4
-click 501 311; sleep 0.5
+click 620 380; sleep 0.5
 shot 03_Windows Board_Sticky_Selected win
-right 501 311; sleep 0.9
+right 620 380; sleep 0.9
 ctx 02_Context Sticky_Note
 esc2
 cleanup_objects
 
 insert_shape
 shot 03_Windows Board_Shape_Selected win
-right 500 378; sleep 0.9
+right 620 380; sleep 0.9
 ctx 02_Context Shape
 esc2
 cleanup_objects
 
 insert_text
 esc; sleep 0.4
-click 500 384; sleep 0.5
+click 650 433; sleep 0.5
 shot 03_Windows Board_Text_Selected win
-right 500 384; sleep 0.9
+right 650 433; sleep 0.9
 ctx 02_Context Text_Box
 esc2
-dbl 500 384; sleep 0.8
-right 500 384; sleep 0.9
+dbl 650 433; sleep 0.8
+right 650 433; sleep 0.9
 ctx 02_Context Text_Editing AutoFill 4
 esc2
 cleanup_objects
 
 insert_table
 shot 03_Windows Board_Table_Selected win
-right 500 384; sleep 0.9
+right 620 380; sleep 0.9
 ctx 02_Context Table
 esc2
-dbl 500 384; sleep 0.8
-right 500 384; sleep 0.9
+dbl 620 380; sleep 0.8
+right 620 380; sleep 0.9
 ctx 02_Context Table_Cell
 esc2
 cleanup_objects
 
 insert_image
 shot 03_Windows Board_Image_Selected win
-right 500 384; sleep 0.9
+right 620 380; sleep 0.9
 ctx 02_Context Image
 esc2
 cleanup_objects
@@ -487,13 +491,13 @@ esc2
 # composite board
 echo "=== COMPOSITE BOARD ==="
 insert_sticky
-drag 501 311 250 220
+drag 620 380 250 220
 insert_shape
-drag 500 378 450 230
+drag 620 380 450 230
 insert_table
-drag 500 384 650 230
+drag 620 380 650 230
 insert_image
-drag 500 384 450 480
+drag 620 380 450 480
 esc
 shot 03_Windows Board_With_Objects win
 cleanup_objects
@@ -501,6 +505,8 @@ cleanup_objects
 # scenes
 echo "=== SCENES ==="
 menu_sub View Scenes "Add Scene"; sleep 1.6
+shot 04_Dialogs Board_Empty_Scene dialog
+click 512 422; sleep 1.8
 shot 03_Windows Board_Scene_Added win
 click 416 673; sleep 1.4
 shot 03_Windows Board_Scene_Navigator win
@@ -610,6 +616,9 @@ ctx 02_Context Library_Sidebar
 esc2
 # back to board
 dbl 400 220; sleep 2.2
+if library_open; then
+  dbl 400 220; sleep 2.0
+fi
 normalize_window
 show_sidebar
 shot 03_Windows Board_After_Library win
