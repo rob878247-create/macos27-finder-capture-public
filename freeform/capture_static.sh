@@ -43,6 +43,13 @@ overlay_wid() {
   # and the board are layer 0. Prefer a large overlay when one is frontmost.
   "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2>=1 && $2<100 {split($5,a,","); if (a[3]>=100 && a[4]>=100) {print $1; exit}}'
 }
+overlay_geom() {
+  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2>=1 && $2<100 {split($5,a,","); if (a[3]>=100 && a[4]>=100) {print $5; exit}}'
+}
+small_geom() {
+  # Topmost standalone Freeform dialog/sheet: layer 0, smaller than the board.
+  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]<950 || a[4]<650) {print $5; exit}}'
+}
 front_geom() {
   osascript <<'APPLESCRIPT' 2>/dev/null
 tell application "System Events" to tell process "Freeform"
@@ -85,12 +92,16 @@ shot() {
       geom=$(front_geom)
       ;;
     dialog)
-      wid=$(overlay_wid)
-      [ -z "$wid" ] && wid=$(front_wid)
-      if [ -n "$wid" ]; then
-        screencapture -x -o -l "$wid" "$dir/${name}.png" 2>/dev/null || true
+      geom=$(overlay_geom)
+      if [ -n "$geom" ]; then
+        screencapture -x -R"$geom" "$dir/${name}.png" 2>/dev/null || true
+      else
+        geom=$(small_geom)
+        [ -z "$geom" ] && geom=$(front_geom)
+        if [ -n "$geom" ]; then
+          screencapture -x -R"$geom" "$dir/${name}.png" 2>/dev/null || true
+        fi
       fi
-      geom=$(front_geom)
       ;;
     sheet)
       geom=$(sheet_geom)
@@ -200,12 +211,45 @@ APPLESCRIPT
   sleep 0.6
 }
 cleanup_objects() {
+  # Select everything on the board and delete it. Undo is unreliable after
+  # many operations, so this keeps every state starting from a clean canvas.
   esc2
-  for i in 1 2 3 4 5 6 7 8; do
-    osascript -e 'tell application "System Events" to keystroke "z" using command down' >/dev/null 2>&1
-    sleep 0.2
-  done
+  osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
+  sleep 0.3
+  osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
+  sleep 0.5
   esc2
+}
+show_sidebar() {
+  osascript <<'APPLESCRIPT' >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  click menu bar item "View" of menu bar 1
+  delay 0.3
+  if exists menu item "Show Sidebar" of menu 1 of menu bar item "View" of menu bar 1 then
+    click menu item "Show Sidebar" of menu 1 of menu bar item "View" of menu bar 1
+  else
+    key code 53
+  end if
+end tell
+APPLESCRIPT
+  sleep 0.7
+}
+hide_sidebar() {
+  osascript <<'APPLESCRIPT' >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  click menu bar item "View" of menu bar 1
+  delay 0.3
+  if exists menu item "Hide Sidebar" of menu 1 of menu bar item "View" of menu bar 1 then
+    click menu item "Hide Sidebar" of menu 1 of menu bar item "View" of menu bar 1
+  else
+    key code 53
+  end if
+end tell
+APPLESCRIPT
+  sleep 0.7
+}
+library_open() {
+  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $4=="All Boards"' | grep -q .
 }
 ctx() {
   local area="$1" name="$2" sub="${3:-}" idx="${4:-0}"
@@ -240,7 +284,7 @@ close_card() {
   esc; sleep 0.4
 }
 insert_text() {
-  click 564 57; sleep 1.0
+  menu_click Insert "Text Box"; sleep 1.0
 }
 insert_shape() {
   menu_sub Insert Shape "Rectangle"; sleep 1.0
@@ -297,19 +341,20 @@ echo "PREPARE DONE"
 
 # ---------------------------------------------------------------- board states
 echo "=== BOARD STATES ==="
-click 225 57; sleep 1.0
+show_sidebar
+hide_sidebar
 shot 03_Windows Board_Sidebar_Hidden win
-click 225 57; sleep 1.0
+show_sidebar
 shot 03_Windows Board_Sidebar_Shown win
 
-click 973 673; sleep 0.8
+menu_click View "Hide Grid"; sleep 0.8
 shot 03_Windows Board_Grid_Off win
-click 973 673; sleep 0.8
+menu_click View "Show Grid"; sleep 0.8
 shot 03_Windows Board_Grid_On win
 
-click 938 673; sleep 0.8
+menu_click View "Show Connectors"; sleep 0.8
 shot 03_Windows Board_Connectors_On win
-click 938 673; sleep 0.8
+menu_click View "Hide Connectors"; sleep 0.8
 
 osascript -e 'tell application "System Events" to keystroke "-" using command down' >/dev/null 2>&1
 sleep 0.7
@@ -323,31 +368,35 @@ click 330 57; sleep 0.6
 shot 03_Windows Board_Rename_Field win
 esc; sleep 0.4
 
-# tab bar
+# tab bar (second tab is closed again before the object states)
 menu_click View "Show Tab Bar"; sleep 1.0
 shot 03_Windows Board_TabBar win
 osascript -e 'tell application "System Events" to keystroke "t" using command down' >/dev/null 2>&1
 sleep 1.4
 shot 03_Windows Board_Tabs_Two win
-right 800 97; sleep 0.9
+right 600 97; sleep 0.9
 ctx 02_Context Board_Tab_Context
 esc2
+osascript -e 'tell application "System Events" to keystroke "w" using command down' >/dev/null 2>&1
+sleep 1.4
+show_sidebar
+normalize_window
 
 # drawing tools
-click 518 57; sleep 1.0
+menu_click Insert "Drawing"; sleep 1.2
 shot 03_Windows Board_Drawing_Tools win
-drag 450 300 620 450; sleep 0.8
+drag 430 300 650 470; sleep 0.8
 esc; sleep 0.5
 shot 03_Windows Board_Drawing_Stroke win
-click 518 57; sleep 0.5
 cleanup_objects
 
 # full screen
-menu_click View "Enter Full Screen"; sleep 2.2
+menu_click View "Enter Full Screen"; sleep 2.5
 shot 03_Windows Board_FullScreen none
 osascript -e 'tell application "System Events" to keystroke "f" using {command down, control down}' >/dev/null 2>&1
-sleep 2.0
+sleep 2.2
 normalize_window
+show_sidebar
 shot 03_Windows Board_Windowed win
 
 # share (borderless Freeform window, not a sheet)
@@ -355,7 +404,7 @@ click 948 57; sleep 2.2
 shot 04_Dialogs Board_Share_iCloud dialog
 esc; sleep 1.2
 
-# export / print (save panel and print sheet are attached to the board)
+# export / print
 menu_click File "Export Board as PDF…"; sleep 2.6
 shot 04_Dialogs Board_Export_PDF dialog
 esc; sleep 1.4
@@ -380,48 +429,47 @@ esc
 echo "=== OBJECTS ==="
 insert_sticky
 esc; sleep 0.4
-click 620 380; sleep 0.5
+click 501 311; sleep 0.5
 shot 03_Windows Board_Sticky_Selected win
-right 620 380; sleep 0.9
+right 501 311; sleep 0.9
 ctx 02_Context Sticky_Note
 esc2
 cleanup_objects
 
 insert_shape
 shot 03_Windows Board_Shape_Selected win
-right 512 384; sleep 0.9
+right 500 378; sleep 0.9
 ctx 02_Context Shape
 esc2
 cleanup_objects
 
 insert_text
 esc; sleep 0.4
-click 620 380; sleep 0.5
+click 500 384; sleep 0.5
 shot 03_Windows Board_Text_Selected win
-right 620 380; sleep 0.9
+right 500 384; sleep 0.9
 ctx 02_Context Text_Box
 esc2
-# text editing context menu with AutoFill submenu
-dbl 620 380; sleep 0.8
-right 620 380; sleep 0.9
+dbl 500 384; sleep 0.8
+right 500 384; sleep 0.9
 ctx 02_Context Text_Editing AutoFill 4
 esc2
 cleanup_objects
 
 insert_table
 shot 03_Windows Board_Table_Selected win
-right 600 400; sleep 0.9
+right 500 384; sleep 0.9
 ctx 02_Context Table
 esc2
-dbl 600 400; sleep 0.8
-right 600 400; sleep 0.9
+dbl 500 384; sleep 0.8
+right 500 384; sleep 0.9
 ctx 02_Context Table_Cell
 esc2
 cleanup_objects
 
 insert_image
 shot 03_Windows Board_Image_Selected win
-right 512 384; sleep 0.9
+right 500 384; sleep 0.9
 ctx 02_Context Image
 esc2
 cleanup_objects
@@ -432,34 +480,29 @@ ctx 02_Context Canvas_Empty
 esc2
 
 # sidebar context (may be absent; recorded honestly)
-right 100 116; sleep 0.9
+right 100 120; sleep 0.9
 ctx 02_Context Board_Sidebar
 esc2
 
 # composite board
 echo "=== COMPOSITE BOARD ==="
 insert_sticky
-drag 512 384 320 250
+drag 501 311 250 220
 insert_shape
-drag 512 384 470 250
-insert_text
-esc
-drag 512 384 620 250
+drag 500 378 450 230
 insert_table
-drag 512 384 340 460
+drag 500 384 650 230
 insert_image
-drag 512 384 620 460
+drag 500 384 450 480
 esc
 shot 03_Windows Board_With_Objects win
 cleanup_objects
 
 # scenes
 echo "=== SCENES ==="
-menu_sub View Scenes "Add Scene"; sleep 1.4
-shot 04_Dialogs Board_Empty_Scene dialog
-click 512 422; sleep 1.8
+menu_sub View Scenes "Add Scene"; sleep 1.6
 shot 03_Windows Board_Scene_Added win
-click 416 673; sleep 1.2
+click 416 673; sleep 1.4
 shot 03_Windows Board_Scene_Navigator win
 click 416 673; sleep 0.8
 esc2
@@ -478,17 +521,16 @@ shot 04_Dialogs Panel_Fonts dialog
 close_panel "Fonts"; sleep 0.8
 esc2
 
-# content hub
+# content hub (menu item is stable; the toolbar icon moves with the sidebar)
 echo "=== CONTENT HUB ==="
-click 474 57; sleep 3.0
+menu_click View "Show Content Hub"; sleep 3.0
 shot 03_Windows Window_ContentHub dialog
 for x in 406 499 539 579 619; do
   click $x 106; sleep 1.4
   shot 03_Windows "Window_ContentHub_Tab_${x}" dialog
 done
-# close the hub (unnamed dialog window; cmd+w is the reliable path)
 hub_open() {
-  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=700 && a[3]<=900 && a[4]>=600) {print $1; exit}}'
+  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2>=1 && $2<100 {split($5,a,","); if (a[3]>=700 && a[4]>=600) {print $1; exit}}'
 }
 for attempt in 1 2 3; do
   [ -z "$(hub_open)" ] && break
@@ -506,12 +548,21 @@ echo "=== NEW BOARD ==="
 click 981 57; sleep 2.0
 shot 03_Windows Board_New_Board win
 osascript -e 'tell application "System Events" to keystroke "w" using command down' >/dev/null 2>&1
-sleep 1.5
+sleep 1.6
+show_sidebar
 shot 03_Windows Board_Returned win
 
 # ---------------------------------------------------------------- library
 echo "=== LIBRARY ==="
+show_sidebar
 click 278 57; sleep 2.2
+if ! library_open; then
+  click 278 57; sleep 1.8
+fi
+if ! library_open; then
+  menu_click View "Show Sidebar"; sleep 0.8
+  click 278 57; sleep 1.8
+fi
 shot 03_Windows Library_All_Boards_Grid win
 click 651 57; sleep 1.2
 shot 03_Windows Library_All_Boards_List win
@@ -534,9 +585,10 @@ sleep 1.2
 shot 03_Windows Library_Search_Empty win
 osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
 osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
-sleep 0.8
-# new folder (File > New Folder; enabled in the library, disabled on a board)
-menu_click File "New Folder"; sleep 1.6
+sleep 0.6
+esc; sleep 0.6
+# new folder (toolbar button in the library; File > New Folder is disabled here)
+click 184 57; sleep 1.6
 shot 04_Dialogs Library_NewFolder_Dialog dialog
 esc; sleep 1.0
 # card context + Move to submenu
@@ -544,20 +596,22 @@ right 400 220; sleep 1.0
 ctx 02_Context Library_Card Move_to 3
 esc2
 # tab bar in library
-menu_click View "Show Tab Bar"; sleep 1.0
 osascript -e 'tell application "System Events" to keystroke "t" using command down' >/dev/null 2>&1
-sleep 1.4
+sleep 1.6
 shot 03_Windows Library_Tabs win
 right 800 97; sleep 0.9
 ctx 02_Context Library_Tab_Context
 esc2
+osascript -e 'tell application "System Events" to keystroke "w" using command down' >/dev/null 2>&1
+sleep 1.2
 # sidebar row context (record if present)
-right 100 116; sleep 0.9
+right 100 120; sleep 0.9
 ctx 02_Context Library_Sidebar
 esc2
 # back to board
 dbl 400 220; sleep 2.2
 normalize_window
+show_sidebar
 shot 03_Windows Board_After_Library win
 echo "=== STATIC BODY DONE ==="
 
