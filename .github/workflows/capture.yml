@@ -24,6 +24,7 @@ on:
           - fix
           - anim
           - gaps
+          - gaps2
           - probe
       theme:
         description: "Appearance"
@@ -48,7 +49,7 @@ jobs:
           xcrun swiftc -O rowy.swift -o rowy
           xcrun swiftc -O itemrows.swift -o itemrows
           if [ "${{ inputs.mode }}" = "anim" ]; then xcrun swiftc -O vidframes.swift -o vidframes; fi
-          chmod +x capture_all.sh capture_ctx.sh capture_fix.sh capture_anim.sh capture_gaps.sh capture_probe_windows.sh
+          chmod +x capture_all.sh capture_ctx.sh capture_fix.sh capture_anim.sh capture_gaps.sh capture_gaps2.sh capture_probe_windows.sh
           ./uiclick move 10 10 || true
       - name: Capture Finder UI (static)
         if: inputs.mode == 'static'
@@ -75,6 +76,11 @@ jobs:
         env:
           THEME: ${{ inputs.theme }}
         run: ./capture_gaps.sh
+      - name: Capture remaining dialog crops
+        if: inputs.mode == 'gaps2'
+        env:
+          THEME: ${{ inputs.theme }}
+        run: ./capture_gaps2.sh
       - name: Probe window geometry
         if: inputs.mode == 'probe'
         env:
