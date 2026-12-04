@@ -603,9 +603,9 @@ echo "=== APP DIALOGS ==="
 app_menu "About Freeform"; sleep 1.4
 shot 04_Dialogs About_Freeform dialog
 esc; sleep 1.0
-app_menu "Privacy & Analytics"; sleep 2.0
+app_menu "Privacy & Analytics"; sleep 2.2
 shot 04_Dialogs Privacy_Analytics dialog
-esc; sleep 1.2
+close_card
 menu_click Help "Welcome to Freeform"; sleep 2.2
 shot 04_Dialogs Welcome_to_Freeform dialog
 close_card
