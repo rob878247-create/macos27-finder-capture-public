@@ -3,10 +3,11 @@ import CoreGraphics
 
 // Tiny mouse driver for the capture VM.
 // Usage: uiclick <move|click|right|cmdclick|dblclick> x y
+//        uiclick drag x1 y1 x2 y2
 
 let args = CommandLine.arguments
 guard args.count >= 4 else {
-    fputs("usage: uiclick <move|click|right|cmdclick|dblclick> x y\n", stderr)
+    fputs("usage: uiclick <move|click|right|cmdclick|dblclick> x y | uiclick drag x1 y1 x2 y2\n", stderr)
     exit(2)
 }
 guard let x = Double(args[2]), let y = Double(args[3]) else {
@@ -26,6 +27,25 @@ switch mode {
 case "move":
     CGWarpMouseCursorPosition(point)
     post(.mouseMoved, point, .left)
+    usleep(150_000)
+case "drag":
+    guard args.count >= 6, let x2 = Double(args[4]), let y2 = Double(args[5]) else {
+        fputs("usage: uiclick drag x1 y1 x2 y2\n", stderr)
+        exit(2)
+    }
+    let end = CGPoint(x: x2, y: y2)
+    post(.mouseMoved, point, .left)
+    usleep(120_000)
+    post(.leftMouseDown, point, .left)
+    usleep(90_000)
+    for i in 1...20 {
+        let t = Double(i) / 20.0
+        let p = CGPoint(x: point.x + (end.x - point.x) * t,
+                        y: point.y + (end.y - point.y) * t)
+        post(.leftMouseDragged, p, .left)
+        usleep(18_000)
+    }
+    post(.leftMouseUp, end, .left)
     usleep(150_000)
 case "click", "dblclick", "cmdclick", "ctrlclick", "right":
     let button: CGMouseButton = (mode == "right") ? .right : .left
