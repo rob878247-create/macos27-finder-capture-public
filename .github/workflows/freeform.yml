@@ -20,6 +20,7 @@ on:
         type: choice
         options:
           - probe
+          - probe2
       theme:
         description: "Appearance"
         required: true
@@ -49,6 +50,11 @@ jobs:
         env:
           THEME: ${{ inputs.theme }}
         run: ./freeform/probe.sh
+      - name: Probe Freeform UI
+        if: inputs.mode == 'probe2'
+        env:
+          THEME: ${{ inputs.theme }}
+        run: ./freeform/probe2.sh
       - name: System info
         if: always()
         run: |
