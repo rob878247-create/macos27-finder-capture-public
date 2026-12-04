@@ -1,4 +1,4 @@
-#!/bin/bash
+﻿#!/bin/bash
 # Record Freeform UI transitions at 24 fps for one appearance.
 # Usage: THEME=light|dark ./freeform/capture_anim.sh
 # Output: freeform/out/anim/<Light|Dark>/<Name>/{clip.mov,frames/frame_00001.png,...}
@@ -79,6 +79,19 @@ end tell
 APPLESCRIPT
   sleep 0.6
 }
+close_card() {
+  local g x y w h
+  g=$("$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
+  [ -z "$g" ] && { esc; sleep 0.4; return; }
+  IFS=, read -r x y w h <<< "$g"
+  click $((x + w - 85)) $((y + h - 39)); sleep 1.2
+  g=$("$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
+  if [ -n "$g" ]; then
+    osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
+    sleep 1.0
+  fi
+  esc; sleep 0.4
+}
 cleanup_objects() {
   esc2
   for i in 1 2 3 4 5 6; do
@@ -145,6 +158,7 @@ tell application "System Events" to tell process "Freeform"
 end tell
 APPLESCRIPT
 sleep 0.5
+close_card
 click 330 57; sleep 0.6
 osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
 osascript -e 'tell application "System Events" to keystroke "Freeform Demo"' >/dev/null 2>&1
@@ -217,7 +231,8 @@ act_zoom() {
 }
 act_library() {
   click 278 57; sleep 1.8
-  esc; sleep 1.0
+  dbl 400 220; sleep 1.6
+  esc; sleep 0.6
 }
 act_library_views() {
   click 278 57; sleep 1.6
@@ -248,7 +263,7 @@ act_colors() {
 }
 act_scene() {
   menu_sub View Scenes "Add Scene"; sleep 1.2
-  click_button "Add Scene"; sleep 1.6
+  click 512 422; sleep 1.6
   click 416 673; sleep 1.4
   click 416 673; sleep 0.6
 }
@@ -260,7 +275,7 @@ act_move_resize() {
 }
 act_share() {
   click 948 57; sleep 1.8
-  click_button "Cancel"; sleep 0.8
+  esc; sleep 0.8
 }
 act_theme() {
   if [ "$THEME" = "dark" ]; then
@@ -276,67 +291,67 @@ act_theme() {
 }
 
 # ---------------------------------------------------------------- record
-rec Menu_File 3 act_menu_file
+rec Menu_File 4 act_menu_file
 normalize_window
 
-rec Menu_Insert_Shape_Submenu 3 act_menu_shape
+rec Menu_Insert_Shape_Submenu 4 act_menu_shape
 normalize_window
 
-rec Context_Canvas 3 act_ctx_canvas
+rec Context_Canvas 4 act_ctx_canvas
 normalize_window
 
-rec Insert_Sticky_Note 3 act_sticky
+rec Insert_Sticky_Note 4 act_sticky
 cleanup_objects
 
-rec Insert_Shape 3 act_shape
+rec Insert_Shape 4 act_shape
 cleanup_objects
 
-rec Insert_Text_Box 3 act_text
+rec Insert_Text_Box 4 act_text
 cleanup_objects
 
-rec Insert_Table 3 act_table
+rec Insert_Table 4 act_table
 cleanup_objects
 
-rec Drawing_Stroke 3 act_drawing
+rec Drawing_Stroke 4 act_drawing
 cleanup_objects
 
-rec Sidebar_Toggle 3 act_sidebar
+rec Sidebar_Toggle 4 act_sidebar
 normalize_window
 
-rec Zoom_In_Out 3 act_zoom
+rec Zoom_In_Out 4 act_zoom
 osascript -e 'tell application "System Events" to keystroke "0" using command down' >/dev/null 2>&1
 sleep 0.5
 
-rec Library_Open_Close 3 act_library
+rec Library_Open_Close 4 act_library
 normalize_window
 
-rec Library_View_Switch 3 act_library_views
+rec Library_View_Switch 4 act_library_views
 normalize_window
 
-rec Tab_New 3 act_tab
+rec Tab_New 4 act_tab
 click 350 97; sleep 0.8
 menu_click View "Show Tab Bar"; sleep 0.8
 esc2
 
-rec FullScreen_Toggle 3 act_fullscreen
+rec FullScreen_Toggle 4 act_fullscreen
 normalize_window
 
-rec ContentHub_Open_Close 3 act_hub
+rec ContentHub_Open_Close 4 act_hub
 normalize_window
 
-rec Colors_Panel 3 act_colors
+rec Colors_Panel 4 act_colors
 normalize_window
 
-rec Scene_Add 3 act_scene
+rec Scene_Add 4 act_scene
 esc2
 
-rec Object_Move_Resize 3 act_move_resize
+rec Object_Move_Resize 4 act_move_resize
 cleanup_objects
 
-rec Share_Dialog 3 act_share
+rec Share_Dialog 4 act_share
 esc2
 
-rec Theme_Switch 3 act_theme
+rec Theme_Switch 4 act_theme
 normalize_window
 
 echo "=== ANIM DONE $(date -u) ==="
