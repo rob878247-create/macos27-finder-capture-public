@@ -26,6 +26,7 @@ on:
           - probe5
           - probe6
           - probe7
+          - probe8
       theme:
         description: "Appearance"
         required: true
@@ -85,6 +86,11 @@ jobs:
         env:
           THEME: ${{ inputs.theme }}
         run: ./freeform/probe7.sh
+      - name: Probe Freeform menus and board panels
+        if: inputs.mode == 'probe8'
+        env:
+          THEME: ${{ inputs.theme }}
+        run: ./freeform/probe8.sh
       - name: System info
         if: always()
         run: |

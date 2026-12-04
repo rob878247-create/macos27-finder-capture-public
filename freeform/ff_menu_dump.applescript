@@ -1,25 +1,41 @@
 -- Dump all Freeform menus and submenus without taking screenshots.
--- Usage: osascript ff_menu_dump.applescript [processName]
+-- Usage: osascript ff_menu_dump.applescript [processName] [option]
 on run argv
 	set procName to "Freeform"
 	if (count of argv) > 0 then set procName to item 1 of argv
+	set optFlag to false
+	if (count of argv) > 1 then
+		if (item 2 of argv) is "option" then set optFlag to true
+	end if
 	set acc to {}
-	with timeout of 120 seconds
+	with timeout of 180 seconds
 		tell application "System Events"
 			tell process procName
 				set frontmost to true
-				repeat with mn in {"Freeform", "File", "Edit", "Insert", "Format", "Arrange", "View", "Window", "Help"}
+				repeat with mn in {"Apple", "Freeform", "File", "Edit", "Insert", "Format", "Arrange", "View", "Window", "Help"}
 					set menuName to mn as text
 					key code 53
 					delay 0.2
 					try
-						click menu bar item menuName of menu bar 1
+						set mbi to missing value
+						if menuName is "Apple" then
+							set mbi to menu bar item 1 of menu bar 1
+						else
+							set mbi to menu bar item menuName of menu bar 1
+						end if
+						if optFlag then
+							key down option
+							delay 0.3
+						end if
+						click mbi
 						delay 0.5
-						set m to menu 1 of menu bar item menuName of menu bar 1
-						set end of acc to "== " & menuName & " =="
+						set m to menu 1 of mbi
+						set end of acc to "== " & menuName & " == option=" & (optFlag as text)
 						my dumpMenu(m, "  ", acc, 0)
+						if optFlag then key up option
 						key code 53
 					on error e
+						if optFlag then key up option
 						set end of acc to "== " & menuName & " == ERR " & e
 					end try
 					delay 0.2
