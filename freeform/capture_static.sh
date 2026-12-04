@@ -157,11 +157,22 @@ end tell
 APPLESCRIPT
   sleep 0.5
 }
+normalize_window() {
+  osascript <<'APPLESCRIPT' >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  try
+    set position of front window to {12, 31}
+    set size of front window to {1000, 677}
+  end try
+end tell
+APPLESCRIPT
+  sleep 0.6
+}
 cleanup_objects() {
   esc2
-  for i in 1 2 3 4; do
+  for i in 1 2 3 4 5 6 7 8; do
     osascript -e 'tell application "System Events" to keystroke "z" using command down' >/dev/null 2>&1
-    sleep 0.25
+    sleep 0.2
   done
   esc2
 }
@@ -221,6 +232,7 @@ osascript -e 'tell application "System Events" to keystroke "Freeform Demo"' >/d
 sleep 0.3
 osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
 sleep 1.0
+normalize_window
 # sample image for the image states
 screencapture -x -R100,100,260,180 /tmp/ff_sample.png >/dev/null 2>&1 || true
 shot 03_Windows Board_Empty win
@@ -278,6 +290,7 @@ menu_click View "Enter Full Screen"; sleep 2.2
 shot 03_Windows Board_FullScreen none
 osascript -e 'tell application "System Events" to keystroke "f" using {command down, control down}' >/dev/null 2>&1
 sleep 2.0
+normalize_window
 shot 03_Windows Board_Windowed win
 
 # new folder on board
@@ -502,6 +515,7 @@ ctx 02_Context Library_Sidebar
 esc2
 # back to board
 dbl 400 220; sleep 2.2
+normalize_window
 shot 03_Windows Board_After_Library win
 echo "=== STATIC BODY DONE ==="
 
