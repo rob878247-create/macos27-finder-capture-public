@@ -1,0 +1,547 @@
+#!/bin/bash
+# Capture the complete Freeform static state set for one appearance.
+# Usage: THEME=light|dark ./freeform/capture_static.sh
+# Output: freeform/out/collection/<area>/<Light|Dark>/...
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$ROOT/.." && pwd)"
+THEME="${THEME:-light}"
+if [ "$THEME" = "dark" ]; then THEME_DIR="Dark"; else THEME_DIR="Light"; fi
+OUT="$ROOT/out/collection"
+META="$ROOT/out/_meta_static_$THEME"
+mkdir -p "$OUT" "$META"
+exec > >(tee -a "$META/static.log") 2>&1
+
+echo "=== FREEFORM STATIC $(date -u) theme=$THEME ==="
+sw_vers
+if [ "$THEME" = "dark" ]; then
+  osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'
+else
+  osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false'
+fi
+sleep 1.5
+
+DB=$(osascript -e 'tell application "Finder" to get bounds of window of desktop' 2>/dev/null)
+SW=$(printf '%s' "$DB" | awk -F', *' '{print $3}'); SH=$(printf '%s' "$DB" | awk -F', *' '{print $4}')
+[ -z "${SW:-}" ] && SW=1024
+[ -z "${SH:-}" ] && SH=768
+echo "SCREEN ${SW}x${SH}"
+
+esc() { osascript -e 'tell application "System Events" to key code 53' >/dev/null 2>&1; sleep 0.35; }
+esc2() { esc; esc; }
+click() { "$REPO/uiclick" click "$1" "$2" >/dev/null 2>&1; }
+dbl() { "$REPO/uiclick" dblclick "$1" "$2" >/dev/null 2>&1; }
+right() { "$REPO/uiclick" right "$1" "$2" >/dev/null 2>&1; }
+drag() { "$REPO/uiclick" drag "$1" "$2" "$3" "$4" >/dev/null 2>&1; }
+move() { "$REPO/uiclick" move "$1" "$2" >/dev/null 2>&1; }
+
+front_wid() {
+  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {print $1; exit}'
+}
+front_geom() {
+  osascript <<'APPLESCRIPT' 2>/dev/null
+tell application "System Events" to tell process "Freeform"
+  try
+    set p to position of front window
+    set s to size of front window
+    return (item 1 of p as text) & "," & (item 2 of p as text) & "," & (item 1 of s as text) & "," & (item 2 of s as text)
+  on error
+    return ""
+  end try
+end tell
+APPLESCRIPT
+}
+sheet_geom() {
+  osascript <<'APPLESCRIPT' 2>/dev/null
+tell application "System Events" to tell process "Freeform"
+  try
+    set p to position of sheet 1 of front window
+    set s to size of sheet 1 of front window
+    return (item 1 of p as text) & "," & (item 2 of p as text) & "," & (item 1 of s as text) & "," & (item 2 of s as text)
+  on error
+    return ""
+  end try
+end tell
+APPLESCRIPT
+}
+
+shot() {
+  local area="$1" name="$2" mode="${3:-win}"
+  local dir="$OUT/$area/$THEME_DIR"
+  mkdir -p "$dir"
+  screencapture -x "$dir/${name}.full.png"
+  local geom="" wid=""
+  case "$mode" in
+    win|dialog)
+      wid=$(front_wid)
+      if [ -n "$wid" ]; then
+        screencapture -x -o -l "$wid" "$dir/${name}.png" 2>/dev/null || true
+      fi
+      geom=$(front_geom)
+      ;;
+    sheet)
+      geom=$(sheet_geom)
+      if [ -n "$geom" ]; then
+        screencapture -x -R"$geom" "$dir/${name}.png" 2>/dev/null || true
+      fi
+      ;;
+    none) ;;
+  esac
+  "$REPO/winlist" > "$META/winlist_${name}.txt" 2>&1 || true
+  echo -e "$area/$THEME_DIR/$name\t$mode\t$geom\t$wid" >> "$META/states.tsv"
+  echo "SHOT $area/$name mode=$mode geom=$geom wid=$wid"
+}
+
+menu_click() {
+  local menu="$1" item="$2"
+  osascript <<APPLESCRIPT >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  click menu bar item "$menu" of menu bar 1
+  delay 0.35
+  click menu item "$item" of menu 1 of menu bar item "$menu" of menu bar 1
+end tell
+APPLESCRIPT
+  sleep 0.5
+}
+menu_sub() {
+  local menu="$1" sub="$2" item="$3"
+  osascript <<APPLESCRIPT >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  click menu bar item "$menu" of menu bar 1
+  delay 0.35
+  click menu item "$sub" of menu 1 of menu bar item "$menu" of menu bar 1
+  delay 0.35
+  click menu item "$item" of menu 1 of menu item "$sub" of menu 1 of menu bar item "$menu" of menu bar 1
+end tell
+APPLESCRIPT
+  sleep 0.5
+}
+app_menu() {
+  local item="$1"
+  osascript <<APPLESCRIPT >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  click menu bar item "Freeform" of menu bar 1
+  delay 0.35
+  click menu item "$item" of menu 1 of menu bar item "Freeform" of menu bar 1
+end tell
+APPLESCRIPT
+  sleep 0.5
+}
+click_button() {
+  local label="$1"
+  osascript <<APPLESCRIPT >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  try
+    click button "$label" of sheet 1 of front window
+  on error
+    try
+      click button "$label" of front window
+    end try
+  end try
+end tell
+APPLESCRIPT
+  sleep 0.5
+}
+close_panel() {
+  local label="$1"
+  osascript <<APPLESCRIPT >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  try
+    click button 1 of window "$label"
+  on error
+    try
+      click button 1 of window 1
+    end try
+  end try
+end tell
+APPLESCRIPT
+  sleep 0.5
+}
+cleanup_objects() {
+  esc2
+  for i in 1 2 3 4; do
+    osascript -e 'tell application "System Events" to keystroke "z" using command down' >/dev/null 2>&1
+    sleep 0.25
+  done
+  esc2
+}
+ctx() {
+  local area="$1" name="$2" sub="${3:-}"
+  local dir="$OUT/$area/$THEME_DIR"
+  mkdir -p "$dir"
+  osascript "$ROOT/ff_context_capture.applescript" "$dir/$name" "$sub" "$SW" "$SH" > "$META/ctx_${name}.txt" 2>&1
+  echo "CTX $area/$name sub=$sub :: $(tail -1 "$META/ctx_${name}.txt" 2>/dev/null)"
+}
+insert_text() {
+  click 564 57; sleep 1.0
+}
+insert_shape() {
+  menu_sub Insert Shape "Rectangle"; sleep 1.0
+}
+insert_sticky() {
+  menu_click Insert "Sticky Note"; sleep 1.0
+}
+insert_table() {
+  menu_click Insert "Table"; sleep 1.2
+}
+insert_image() {
+  menu_click Insert "Choose File"; sleep 2.2
+  osascript -e 'tell application "System Events" to keystroke "g" using {command down, shift down}' >/dev/null 2>&1
+  sleep 0.7
+  osascript -e 'tell application "System Events" to keystroke "/tmp/ff_sample.png"' >/dev/null 2>&1
+  sleep 0.5
+  osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
+  sleep 1.0
+  osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
+  sleep 1.5
+}
+
+# ---------------------------------------------------------------- prepare
+echo "=== PREPARE ==="
+open -a Freeform
+sleep 4
+click $((SW/2)) $((SH-95)); sleep 3
+click_button "Continue"; sleep 2
+click 700 300; sleep 0.8
+click $((SW/2)) 443; sleep 1.4
+esc2
+# dismiss premium-content banner if present
+osascript <<'APPLESCRIPT' >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  try
+    click button "OK" of front window
+  end try
+end tell
+APPLESCRIPT
+sleep 0.5
+# stable board title
+click 330 57; sleep 0.6
+osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
+osascript -e 'tell application "System Events" to keystroke "Freeform Demo"' >/dev/null 2>&1
+sleep 0.3
+osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
+sleep 1.0
+# sample image for the image states
+screencapture -x -R100,100,260,180 /tmp/ff_sample.png >/dev/null 2>&1 || true
+shot 03_Windows Board_Empty win
+echo "PREPARE DONE"
+
+# ---------------------------------------------------------------- board states
+echo "=== BOARD STATES ==="
+click 225 57; sleep 1.0
+shot 03_Windows Board_Sidebar_Hidden win
+click 225 57; sleep 1.0
+shot 03_Windows Board_Sidebar_Shown win
+
+click 973 673; sleep 0.8
+shot 03_Windows Board_Grid_Off win
+click 973 673; sleep 0.8
+shot 03_Windows Board_Grid_On win
+
+click 938 673; sleep 0.8
+shot 03_Windows Board_Connectors_On win
+click 938 673; sleep 0.8
+
+osascript -e 'tell application "System Events" to keystroke "-" using command down' >/dev/null 2>&1
+sleep 0.7
+osascript -e 'tell application "System Events" to keystroke "-" using command down' >/dev/null 2>&1
+sleep 0.7
+shot 03_Windows Board_Zoom_Out win
+osascript -e 'tell application "System Events" to keystroke "0" using command down' >/dev/null 2>&1
+sleep 0.8
+
+click 330 57; sleep 0.6
+shot 03_Windows Board_Rename_Field win
+esc; sleep 0.4
+
+# tab bar
+menu_click View "Show Tab Bar"; sleep 1.0
+shot 03_Windows Board_TabBar win
+osascript -e 'tell application "System Events" to keystroke "t" using command down' >/dev/null 2>&1
+sleep 1.4
+shot 03_Windows Board_Tabs_Two win
+right 800 97; sleep 0.9
+ctx 02_Context Board_Tab_Context
+esc2
+
+# drawing tools
+click 518 57; sleep 1.0
+shot 03_Windows Board_Drawing_Tools win
+drag 450 300 620 450; sleep 0.8
+esc; sleep 0.5
+shot 03_Windows Board_Drawing_Stroke win
+click 518 57; sleep 0.5
+cleanup_objects
+
+# full screen
+menu_click View "Enter Full Screen"; sleep 2.2
+shot 03_Windows Board_FullScreen none
+osascript -e 'tell application "System Events" to keystroke "f" using {command down, control down}' >/dev/null 2>&1
+sleep 2.0
+shot 03_Windows Board_Windowed win
+
+# new folder on board
+click 184 57; sleep 1.0
+shot 04_Dialogs Board_NewFolder_Dialog sheet
+click_button "Cancel"; sleep 0.6
+
+# share
+click 948 57; sleep 1.8
+shot 04_Dialogs Board_Share_iCloud sheet
+click_button "Cancel"; sleep 0.6
+
+# export / print
+menu_click File "Export Board as PDF…"; sleep 2.2
+shot 04_Dialogs Board_Export_PDF sheet
+click_button "Cancel"; sleep 0.8
+menu_click File "Print Board…"; sleep 2.5
+shot 04_Dialogs Board_Print dialog
+click_button "Cancel"; sleep 1.0
+esc; sleep 0.4
+
+# insert dialogs
+menu_click Insert "Generate Image"; sleep 2.0
+shot 04_Dialogs Insert_Generate_Image sheet
+click_button "Cancel"; sleep 0.8
+menu_click Insert "Link"; sleep 1.4
+shot 04_Dialogs Insert_Link sheet
+click_button "Cancel"; sleep 0.8
+menu_click Insert "Choose File"; sleep 2.5
+shot 04_Dialogs Insert_Choose_File sheet
+click_button "Cancel"; sleep 1.0
+esc
+
+# object states and context menus
+echo "=== OBJECTS ==="
+insert_sticky
+shot 03_Windows Board_Sticky_Selected win
+right 512 384; sleep 0.9
+ctx 02_Context Sticky_Note
+esc2
+cleanup_objects
+
+insert_shape
+shot 03_Windows Board_Shape_Selected win
+right 512 384; sleep 0.9
+ctx 02_Context Shape
+esc2
+cleanup_objects
+
+insert_text
+esc; sleep 0.4
+click 512 384; sleep 0.4
+shot 03_Windows Board_Text_Selected win
+right 512 384; sleep 0.9
+ctx 02_Context Text_Box
+esc2
+# text editing context menu
+dbl 512 384; sleep 0.8
+right 512 384; sleep 0.9
+ctx 02_Context Text_Editing
+esc2
+cleanup_objects
+
+insert_table
+shot 03_Windows Board_Table_Selected win
+right 600 400; sleep 0.9
+ctx 02_Context Table
+esc2
+dbl 600 400; sleep 0.8
+right 600 400; sleep 0.9
+ctx 02_Context Table_Cell
+esc2
+cleanup_objects
+
+insert_image
+shot 03_Windows Board_Image_Selected win
+right 512 384; sleep 0.9
+ctx 02_Context Image
+esc2
+cleanup_objects
+
+# canvas menu
+right 850 560; sleep 0.9
+ctx 02_Context Canvas_Empty
+esc2
+
+# sidebar context (may be absent; recorded honestly)
+right 100 116; sleep 0.9
+ctx 02_Context Board_Sidebar
+esc2
+
+# composite board
+echo "=== COMPOSITE BOARD ==="
+insert_sticky
+drag 512 384 320 250
+insert_shape
+drag 512 384 470 250
+insert_text
+esc
+drag 512 384 620 250
+insert_table
+drag 512 384 340 460
+insert_image
+drag 512 384 620 460
+esc
+shot 03_Windows Board_With_Objects win
+cleanup_objects
+
+# scenes
+echo "=== SCENES ==="
+menu_sub View Scenes "Add Scene"; sleep 1.4
+shot 04_Dialogs Board_Empty_Scene sheet
+click_button "Add Scene"; sleep 1.8
+shot 03_Windows Board_Scene_Added win
+click 416 673; sleep 1.2
+shot 03_Windows Board_Scene_Navigator win
+click 416 673; sleep 0.8
+esc2
+
+# about / privacy / welcome / what's new
+echo "=== APP DIALOGS ==="
+app_menu "About Freeform"; sleep 1.2
+shot 04_Dialogs About_Freeform dialog
+esc; sleep 0.8
+app_menu "Privacy & Analytics"; sleep 1.8
+shot 04_Dialogs Privacy_Analytics sheet
+click_button "Done"; sleep 0.8
+menu_click Help "Welcome to Freeform"; sleep 1.8
+shot 04_Dialogs Welcome_to_Freeform dialog
+esc; sleep 0.8
+menu_click Help "What’s New in Freeform"; sleep 1.8
+shot 04_Dialogs Whats_New dialog
+esc; sleep 0.8
+
+# panels
+echo "=== PANELS ==="
+menu_click Format "Show Colors"; sleep 1.8
+shot 04_Dialogs Panel_Colors dialog
+for x in 39 81 123 165 207; do
+  click $x 296; sleep 0.9
+  shot 04_Dialogs "Panel_Colors_Tab_${x}" dialog
+done
+close_panel "Colors"; sleep 0.8
+menu_sub Format Font "Show Fonts"; sleep 2.0
+shot 04_Dialogs Panel_Fonts dialog
+close_panel "Fonts"; sleep 0.8
+esc2
+
+# content hub
+echo "=== CONTENT HUB ==="
+click 474 57; sleep 3.0
+shot 03_Windows Window_ContentHub dialog
+for x in 406 499 539 579 619; do
+  click $x 106; sleep 1.4
+  shot 03_Windows "Window_ContentHub_Tab_${x}" dialog
+done
+# try to close it cleanly
+osascript -e 'tell application "System Events" to keystroke "w" using command down' >/dev/null 2>&1
+sleep 1.2
+if "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {print $5}' | grep -q '^112,38,800,652'; then
+  click 30 68; sleep 1.0
+fi
+if "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {print $5}' | grep -q '^112,38,800,652'; then
+  esc; sleep 0.6
+fi
+shot 03_Windows Board_After_ContentHub win
+esc2
+
+# new board
+echo "=== NEW BOARD ==="
+click 981 57; sleep 2.0
+shot 03_Windows Board_New_Board win
+osascript -e 'tell application "System Events" to keystroke "w" using command down' >/dev/null 2>&1
+sleep 1.5
+shot 03_Windows Board_Returned win
+
+# ---------------------------------------------------------------- library
+echo "=== LIBRARY ==="
+click 278 57; sleep 2.2
+shot 03_Windows Library_All_Boards_Grid win
+click 651 57; sleep 1.2
+shot 03_Windows Library_All_Boards_List win
+click 611 57; sleep 1.2
+shot 03_Windows Library_All_Boards_Grid_Alt win
+for pair in "154 Library_Recents" "190 Library_Shared" "226 Library_Favorites"; do
+  set -- $pair
+  click 100 "$1"; sleep 1.2
+  shot 03_Windows "$2" win
+done
+click 100 116; sleep 1.0
+# search
+click 764 57; sleep 0.5
+osascript -e 'tell application "System Events" to keystroke "Freeform"' >/dev/null 2>&1
+sleep 1.2
+shot 03_Windows Library_Search_Results win
+osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
+osascript -e 'tell application "System Events" to keystroke "zzzzzz"' >/dev/null 2>&1
+sleep 1.2
+shot 03_Windows Library_Search_Empty win
+osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
+osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
+sleep 0.8
+# new folder
+click 184 57; sleep 1.2
+shot 04_Dialogs Library_NewFolder_Dialog sheet
+click_button "Cancel"; sleep 0.8
+# card context + Move to submenu
+right 400 220; sleep 1.0
+ctx 02_Context Library_Card "Move to"
+esc2
+# tab bar in library
+menu_click View "Show Tab Bar"; sleep 1.0
+osascript -e 'tell application "System Events" to keystroke "t" using command down' >/dev/null 2>&1
+sleep 1.4
+shot 03_Windows Library_Tabs win
+right 800 97; sleep 0.9
+ctx 02_Context Library_Tab_Context
+esc2
+# sidebar row context (record if present)
+right 100 116; sleep 0.9
+ctx 02_Context Library_Sidebar
+esc2
+# back to board
+dbl 400 220; sleep 2.2
+shot 03_Windows Board_After_Library win
+echo "=== STATIC BODY DONE ==="
+
+# ---------------------------------------------------------------- menus
+echo "=== MENUS CLEAN BOARD ==="
+esc2
+MB="$OUT/01_MenuBar/$THEME_DIR"
+mkdir -p "$MB"
+for m in Apple Freeform File Edit Insert Format Arrange View Window Help; do
+  echo "--- menu $m ---"
+  osascript "$ROOT/ff_menu_capture.applescript" "$m" "$MB/$m" normal noesc "$SW" "$SH" > "$META/menu_${m}.txt" 2>&1
+  echo "menu $m normal: $(grep -c '^  ITEM' "$META/menu_${m}.txt" 2>/dev/null) items"
+  osascript "$ROOT/ff_menu_capture.applescript" "$m" "$MB/${m}_Option" option noesc "$SW" "$SH" > "$META/menu_${m}_option.txt" 2>&1
+  echo "menu $m option: $(grep -c '^  ITEM' "$META/menu_${m}_option.txt" 2>/dev/null) items"
+done
+
+# object-specific menu bar states
+echo "=== MENUS OBJECT SELECTED ==="
+insert_shape
+osascript "$ROOT/ff_menu_capture.applescript" Format "$MB/Format_Shape_Selected" normal keep "$SW" "$SH" > "$META/menu_format_shape.txt" 2>&1
+osascript "$ROOT/ff_menu_capture.applescript" Arrange "$MB/Arrange_Shape_Selected" normal keep "$SW" "$SH" > "$META/menu_arrange_shape.txt" 2>&1
+esc2
+cleanup_objects
+
+insert_text
+dbl 512 384; sleep 0.6
+osascript "$ROOT/ff_menu_capture.applescript" Format "$MB/Format_Text_Editing" normal keep "$SW" "$SH" > "$META/menu_format_text.txt" 2>&1
+esc2
+cleanup_objects
+
+insert_table
+osascript "$ROOT/ff_menu_capture.applescript" Format "$MB/Format_Table_Selected" normal keep "$SW" "$SH" > "$META/menu_format_table.txt" 2>&1
+esc2
+cleanup_objects
+
+insert_image
+osascript "$ROOT/ff_menu_capture.applescript" Format "$MB/Format_Image_Selected" normal keep "$SW" "$SH" > "$META/menu_format_image.txt" 2>&1
+esc2
+cleanup_objects
+
+echo "=== STATIC DONE $(date -u) ==="
+find "$OUT" -type f | sed "s|$OUT/||" | sort > "$META/files.txt"
+wc -l "$META/files.txt"

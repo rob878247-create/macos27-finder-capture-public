@@ -27,6 +27,8 @@ on:
           - probe6
           - probe7
           - probe8
+          - static
+          - anim
       theme:
         description: "Appearance"
         required: true
@@ -39,7 +41,7 @@ on:
 jobs:
   capture:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Compile helpers
@@ -91,6 +93,16 @@ jobs:
         env:
           THEME: ${{ inputs.theme }}
         run: ./freeform/probe8.sh
+      - name: Capture Freeform static states
+        if: inputs.mode == 'static'
+        env:
+          THEME: ${{ inputs.theme }}
+        run: ./freeform/capture_static.sh
+      - name: Capture Freeform animations
+        if: inputs.mode == 'anim'
+        env:
+          THEME: ${{ inputs.theme }}
+        run: ./freeform/capture_anim.sh
       - name: System info
         if: always()
         run: |
