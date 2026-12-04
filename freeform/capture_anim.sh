@@ -197,30 +197,52 @@ act_ctx_canvas() {
   right 850 560; sleep 1.6; esc
 }
 act_sticky() {
-  click 655 57; sleep 1.6; esc
+  menu_click Insert "Sticky Note"; sleep 1.6; esc
 }
 act_shape() {
   menu_sub Insert Shape "Rectangle"; sleep 1.5; esc
 }
 act_text() {
-  click 564 57; sleep 0.8
+  menu_click Insert "Text Box"; sleep 0.8
   osascript -e 'tell application "System Events" to keystroke "Freeform"' >/dev/null 2>&1
   sleep 1.0
   esc
 }
 act_table() {
-  click 700 57; sleep 1.6; esc
+  menu_click Insert "Table"; sleep 1.6; esc
 }
 act_drawing() {
-  click 518 57; sleep 1.0
+  menu_click Insert "Drawing"; sleep 1.0
   drag 430 300 650 470
   sleep 1.0
   esc
-  click 518 57; sleep 0.4
+  menu_click Insert "Drawing"; sleep 0.4
 }
 act_sidebar() {
-  click 225 57; sleep 1.2
-  click 225 57; sleep 1.2
+  osascript <<'APPLESCRIPT' >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  click menu bar item "View" of menu bar 1
+  delay 0.3
+  if exists menu item "Hide Sidebar" of menu 1 of menu bar item "View" of menu bar 1 then
+    click menu item "Hide Sidebar" of menu 1 of menu bar item "View" of menu bar 1
+  else
+    click menu item "Show Sidebar" of menu 1 of menu bar item "View" of menu bar 1
+  end if
+end tell
+APPLESCRIPT
+  sleep 1.4
+  osascript <<'APPLESCRIPT' >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  click menu bar item "View" of menu bar 1
+  delay 0.3
+  if exists menu item "Show Sidebar" of menu 1 of menu bar item "View" of menu bar 1 then
+    click menu item "Show Sidebar" of menu 1 of menu bar item "View" of menu bar 1
+  else
+    key code 53
+  end if
+end tell
+APPLESCRIPT
+  sleep 1.0
 }
 act_zoom() {
   osascript -e 'tell application "System Events" to keystroke "+" using command down' >/dev/null 2>&1
@@ -238,7 +260,8 @@ act_library_views() {
   click 278 57; sleep 1.6
   click 651 57; sleep 1.2
   click 611 57; sleep 1.2
-  esc; sleep 0.8
+  dbl 400 220; sleep 1.6
+  esc; sleep 0.6
 }
 act_tab() {
   menu_click View "Show Tab Bar"; sleep 0.8
@@ -252,7 +275,7 @@ act_fullscreen() {
   sleep 1.8
 }
 act_hub() {
-  click 474 57; sleep 2.6
+  menu_click View "Show Content Hub"; sleep 2.6
   osascript -e 'tell application "System Events" to keystroke "w" using command down' >/dev/null 2>&1
   sleep 1.2
   esc
@@ -262,15 +285,15 @@ act_colors() {
   close_panel "Colors"
 }
 act_scene() {
-  menu_sub View Scenes "Add Scene"; sleep 1.2
-  click 512 422; sleep 1.6
+  menu_sub View Scenes "Add Scene"; sleep 1.6
   click 416 673; sleep 1.4
   click 416 673; sleep 0.6
 }
 act_move_resize() {
-  click 655 57; sleep 1.2
-  drag 512 384 380 300; sleep 1.2
-  drag 440 300 560 420; sleep 1.2
+  menu_click Insert "Sticky Note"; sleep 1.2
+  esc; sleep 0.3
+  drag 501 311 380 300; sleep 1.2
+  drag 380 300 560 420; sleep 1.2
   esc
 }
 act_share() {
@@ -326,12 +349,12 @@ rec Library_Open_Close 4 act_library
 normalize_window
 
 rec Library_View_Switch 4 act_library_views
-dbl 400 220; sleep 1.6
 normalize_window
 
 rec Tab_New 4 act_tab
-click 350 97; sleep 0.8
-menu_click View "Show Tab Bar"; sleep 0.8
+osascript -e 'tell application "System Events" to keystroke "w" using command down' >/dev/null 2>&1
+sleep 1.2
+menu_click View "Hide Tab Bar"; sleep 0.6
 esc2
 
 rec FullScreen_Toggle 4 act_fullscreen
