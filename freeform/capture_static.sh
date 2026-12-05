@@ -339,39 +339,70 @@ ctx() {
     sub_open "$dir/$name" "$sub"
   fi
 }
+card_geom() {
+  # Onboarding cards are 480 pt wide, standalone layer-0 windows.
+  "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=450) {print $5; exit}}'
+}
 close_card() {
   local g x y w h
-  g=$("$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
+  g=$(card_geom)
   [ -z "$g" ] && { esc; sleep 0.4; return; }
-  IFS=, read -r x y w h <<< "$g"
-  click $((x + w - 85)) $((y + h - 39)); sleep 1.2
-  g=$("$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
-  if [ -n "$g" ]; then
-    osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
-    sleep 1.0
-  fi
-  esc; sleep 0.4
-}
-dismiss_onboarding() {
-  # Welcome and What's New can appear one after another; keep pressing the
-  # frontmost Continue button until no 400-600 pt wide onboarding card is left.
-  local i g
-  for i in 1 2 3 4 5; do
-    osascript <<'APPLESCRIPT' >/dev/null 2>&1
+  # AX Continue works when the card exposes its button; otherwise click the
+  # two button positions used by the Welcome (centred) and What's New (right) cards.
+  osascript <<'APPLESCRIPT' >/dev/null 2>&1
 tell application "System Events" to tell process "Freeform"
   try
-    click button "Continue" of sheet 1 of front window
+    click button "Continue" of front window
   on error
     try
-      click button "Continue" of front window
+      click button "Continue" of sheet 1 of front window
     end try
   end try
 end tell
 APPLESCRIPT
-    sleep 1.2
-    g=$("$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=450) {print $5; exit}}')
+  sleep 1.0
+  g=$(card_geom)
+  if [ -n "$g" ]; then
+    IFS=, read -r x y w h <<< "$g"
+    click $((x + w - 85)) $((y + h - 39)); sleep 1.0
+    g=$(card_geom)
+  fi
+  if [ -n "$g" ]; then
+    IFS=, read -r x y w h <<< "$g"
+    click $((x + w / 2)) $((y + h - 39)); sleep 1.0
+  fi
+  esc; sleep 0.4
+}
+dismiss_onboarding() {
+  # Welcome and What's New can appear several seconds apart. Keep checking
+  # for a card and only stop after a 3 s gap with none on screen.
+  local i g x y w h
+  for i in 1 2 3 4 5 6 7 8; do
+    osascript <<'APPLESCRIPT' >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  try
+    click button "Continue" of front window
+  on error
+    try
+      click button "Continue" of sheet 1 of front window
+    end try
+  end try
+end tell
+APPLESCRIPT
+    sleep 1.0
+    g=$(card_geom)
+    if [ -n "$g" ]; then
+      IFS=, read -r x y w h <<< "$g"
+      click $((x + w - 85)) $((y + h - 39)); sleep 1.0
+      g=$(card_geom)
+      if [ -n "$g" ]; then
+        IFS=, read -r x y w h <<< "$g"
+        click $((x + w / 2)) $((y + h - 39)); sleep 1.0
+      fi
+    fi
+    sleep 3.0
+    g=$(card_geom)
     [ -z "$g" ] && break
-    close_card
   done
 }
 insert_text() {
@@ -460,6 +491,8 @@ osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
 sleep 1.0
 close_card
 normalize_window
+# A delayed What's New card can still appear after the first dismissal.
+dismiss_onboarding
 # sample image for the image states
 make_sample_image
 shot 03_Windows Board_Empty win
