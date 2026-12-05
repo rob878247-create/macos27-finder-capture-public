@@ -325,13 +325,14 @@ library_open() {
   "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $4=="All Boards"' | grep -q .
 }
 open_board_from_library() {
-  dbl 400 220; sleep 2.0
+  # The card title area opens the board reliably; the thumbnail does not.
+  dbl 380 340; sleep 2.0
   if library_open; then
     osascript -e 'tell application "System Events" to keystroke "o" using command down' >/dev/null 2>&1
     sleep 1.6
   fi
   if library_open; then
-    click 400 220; sleep 0.4
+    click 380 340; sleep 0.4
     osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
     sleep 1.6
   fi
@@ -370,7 +371,8 @@ act_colors() {
 }
 act_scene() {
   click 700 300; sleep 0.4
-  menu_sub View Scenes "Add Scene"; sleep 1.6
+  # The Empty Scene dialog can take a couple of seconds to appear.
+  menu_sub View Scenes "Add Scene"; sleep 2.8
   click 512 422; sleep 1.4
   click 460 673; sleep 1.0
   click 460 673; sleep 0.4
@@ -452,7 +454,7 @@ normalize_window
 rec Colors_Panel 4 act_colors
 normalize_window
 
-rec Scene_Add 6 act_scene
+rec Scene_Add 7 act_scene
 esc2
 
 rec Object_Move_Resize 7 act_move_resize
