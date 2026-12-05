@@ -354,6 +354,46 @@ ctx() {
     sub_open "$dir/$name" "$sub"
   fi
 }
+ctx_click() {
+  # Click a plain context-menu row by OCR label (e.g. Shape > Change Shape,
+  # which opens the shape picker instead of a submenu).
+  local base="$1" label="$2"
+  local want="${label//_/ }"
+  local geom
+  geom=$("$TOOLS/winlist" --menus Freeform 2>/dev/null | head -1)
+  [ -z "$geom" ] && { echo "CLICKGEOM none for $label"; return; }
+  IFS=, read -r rx ry rw rh <<< "$geom"
+  local ocr="$META/ocr_click_$(basename "$base").txt"
+  "$TOOLS/menutext" "${base}.png" 0 0 "$rw" "$rh" > "$ocr" 2>/dev/null
+  local hit
+  hit=$(awk -F'\t' -v want="$want" '
+    function norm(s,  t) {
+      t = tolower(s)
+      gsub(/9/, "g", t); gsub(/0/, "o", t); gsub(/1/, "l", t)
+      gsub(/5/, "s", t); gsub(/4/, "a", t); gsub(/8/, "b", t)
+      gsub(/[^a-z0-9]+/, "", t)
+      return t
+    }
+    {
+      t = norm($3); w = norm(want)
+      if (t == w) { print; found = 1; exit }
+      if (!pre && index(t, w) == 1) pre = $0
+      if (!inc && index(t, w) > 0) inc = $0
+      if (!suf && length(t) >= 3 && index(w, t) > 0) suf = $0
+    }
+    END { if (!found) { if (pre) print pre; else if (inc) print inc; else if (suf) print suf } }
+  ' "$ocr")
+  if [ -z "$hit" ]; then
+    echo "CLICKROW none for $label"
+    sed 's/^/OCR /' "$ocr" >> "$META/ctx_sub.log"
+    return
+  fi
+  local hx hy
+  hx=$(printf '%s' "$hit" | cut -f1); hy=$(printf '%s' "$hit" | cut -f2)
+  "$TOOLS/uiclick" click "$((rx + hx))" "$((ry + hy))" >/dev/null 2>&1
+  sleep 1.4
+  echo "CLICKOK $label"
+}
 insert_text() {
   menu_click Insert "Text Box"; sleep 0.6
   osascript -e 'tell application "System Events" to keystroke "Freeform text"' >/dev/null 2>&1
@@ -568,7 +608,10 @@ cleanup_objects
 insert_shape
 shot 03_Windows Board_Shape_Selected win
 right 620 380; sleep 0.9
-ctx 02_Context Shape "Change Shape"
+ctx 02_Context Shape
+ctx_click "$OUT/02_Context/$THEME_DIR/Shape" "Change Shape"
+shot 04_Dialogs Shape_Change_Shape dialog
+esc; sleep 0.5
 esc2
 cleanup_objects
 
