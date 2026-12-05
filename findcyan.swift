@@ -27,9 +27,8 @@ guard let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8,
                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
     exit(2)
 }
-// Flip so row 0 is the top of the screenshot, matching screen coordinates.
-ctx.translateBy(x: 0, y: CGFloat(h))
-ctx.scaleBy(x: 1, y: -1)
+// The bitmap's first row is the top of the screenshot, matching screen
+// coordinates; do not flip the context.
 ctx.draw(img, in: CGRect(x: 0, y: 0, width: CGFloat(w), height: CGFloat(h)))
 
 var mask = [Bool](repeating: false, count: w * h)

@@ -41,10 +41,10 @@ APPLESCRIPT
 }
 
 welcome_geom() {
-  # The Welcome takeover is a layer-0 Freeform window with an empty title and
-  # roughly 930x729 bounds. The board window is titled and smaller cards are
-  # 480x600, so this isolates the full-window onboarding view.
-  "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 && $4=="" {split($5,a,","); if (a[3]>=800 && a[4]>=600) {print $5; exit}}'
+  # The Welcome takeover is a Freeform window with an empty title and roughly
+  # 930x729 bounds. It sits above the board at layer 8, so ignore the layer;
+  # the board is titled and the What's New card is only 480x600.
+  "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $4=="" {split($5,a,","); if (a[3]>=800 && a[4]>=600) {print $5; exit}}'
 }
 
 find_cyan_button() {
