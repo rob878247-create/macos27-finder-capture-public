@@ -246,17 +246,31 @@ end tell
 APPLESCRIPT
 sleep 0.5
 close_card
+normalize_window
+# A delayed What's New card can still appear after the first dismissal; make
+# sure the board is unobstructed before the first clip starts.
+dismiss_onboarding
+dismiss_icloud
+# Rename only after the delayed prompts are gone: otherwise the iCloud sheet
+# can swallow the title edit and leave the board named Untitled.
+osascript <<'APPLESCRIPT' >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  click menu bar item "View" of menu bar 1
+  delay 0.3
+  if exists menu item "Show Sidebar" of menu 1 of menu bar item "View" of menu bar 1 then
+    click menu item "Show Sidebar" of menu 1 of menu bar item "View" of menu bar 1
+  else
+    key code 53
+  end if
+end tell
+APPLESCRIPT
+sleep 0.6
 click 330 57; sleep 0.6
 osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
 osascript -e 'tell application "System Events" to keystroke "Freeform Demo"' >/dev/null 2>&1
 sleep 0.3
 osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
 sleep 1.0
-normalize_window
-# A delayed What's New card can still appear after the first dismissal; make
-# sure the board is unobstructed before the first clip starts.
-dismiss_onboarding
-dismiss_icloud
 "$TOOLS/uiclick" move 850 560; sleep 1.0
 
 # ---------------------------------------------------------------- actions

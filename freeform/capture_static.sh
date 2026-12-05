@@ -506,18 +506,20 @@ tell application "System Events" to tell process "Freeform"
 end tell
 APPLESCRIPT
 sleep 0.5
-# stable board title
+close_card
+normalize_window
+# A delayed What's New card can still appear after the first dismissal.
+dismiss_onboarding
+dismiss_icloud
+# Stable board title, set after the delayed prompts: an iCloud sheet that
+# appears mid-edit would swallow the keystrokes and leave "Untitled".
+show_sidebar
 click 330 57; sleep 0.6
 osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
 osascript -e 'tell application "System Events" to keystroke "Freeform Demo"' >/dev/null 2>&1
 sleep 0.3
 osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
 sleep 1.0
-close_card
-normalize_window
-# A delayed What's New card can still appear after the first dismissal.
-dismiss_onboarding
-dismiss_icloud
 # sample image for the image states
 make_sample_image
 shot 03_Windows Board_Empty win
