@@ -287,6 +287,8 @@ sub_open() {
   # Freeform context menus are layer-101 windows without AX items, so this is
   # the only reliable way to target a submenu by name.
   local base="$1" sub="$2"
+  # File slugs use underscores ("Move_to"), menu labels use spaces ("Move to").
+  local want="${sub//_/ }"
   local geom
   geom=$("$TOOLS/winlist" --menus Freeform 2>/dev/null | head -1)
   [ -z "$geom" ] && { echo "SUBGEOM none for $sub"; return; }
@@ -296,7 +298,7 @@ sub_open() {
   local ocr="$META/ocr_$(basename "$base").txt"
   "$TOOLS/menutext" "${base}.png" 0 0 "$ow" "$oh" > "$ocr" 2>/dev/null
   local hit
-  hit=$(awk -F'\t' -v want="$sub" '
+  hit=$(awk -F'\t' -v want="$want" '
     { t=$3; gsub(/^[^A-Za-z0-9]+/, "", t); gsub(/[^A-Za-z0-9]+$/, "", t) }
     tolower(t)==tolower(want) { print; found=1; exit }
     !pre && index(tolower(t), tolower(want))==1 { pre=$0 }
