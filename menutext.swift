@@ -14,29 +14,47 @@ guard args.count >= 6,
     exit(2)
 }
 
+fputs("OCR image=\(cg.width)x\(cg.height) crop=\(x),\(y),\(w),\(h)\n", stderr)
+
 func recognize(_ crop: CGImage) -> [(Int, Int, String)] {
-    let req = VNRecognizeTextRequest()
-    req.recognitionLevel = .accurate
-    req.usesLanguageCorrection = false
-    if #available(macOS 13.0, *) { req.revision = VNRecognizeTextRequestRevision3 }
-    let handler = VNImageRequestHandler(cgImage: crop, options: [:])
-    do { try handler.perform([req]) } catch { return [] }
-    var out: [(Int, Int, String)] = []
-    for obs in req.results ?? [] {
-        guard let c = obs.topCandidates(1).first else { continue }
-        let bb = obs.boundingBox
-        let cx = x + Int(bb.midX * Double(w))
-        let cy = y + Int((1.0 - bb.midY) * Double(h))
-        out.append((cx, cy, c.string))
+    // macOS 27 rejects some explicit revisions; try the default accurate
+    // request first, then the fast one, and report failures instead of
+    // silently returning nothing.
+    for level in [VNRequestTextRecognitionLevel.accurate, .fast] {
+        let req = VNRecognizeTextRequest()
+        req.recognitionLevel = level
+        req.usesLanguageCorrection = false
+        req.recognitionLanguages = ["en-US"]
+        let handler = VNImageRequestHandler(cgImage: crop, options: [:])
+        do {
+            try handler.perform([req])
+        } catch {
+            fputs("OCR perform error (\(level)): \(error)\n", stderr)
+            continue
+        }
+        let results = req.results ?? []
+        fputs("OCR level=\(level) results=\(results.count)\n", stderr)
+        if results.isEmpty { continue }
+        var out: [(Int, Int, String)] = []
+        for obs in results {
+            guard let c = obs.topCandidates(1).first else { continue }
+            let bb = obs.boundingBox
+            let cx = x + Int(bb.midX * Double(w))
+            let cy = y + Int((1.0 - bb.midY) * Double(h))
+            out.append((cx, cy, c.string))
+        }
+        return out
     }
-    return out
+    return []
 }
 
+// If the requested region covers the whole image, OCR it directly. Otherwise
 // CGImage.cropping() has proven to interpret y from the bottom in this
-// environment; try the top-left interpretation first, then the flipped one,
-// and keep whichever crop actually yields text.
+// environment; try the top-left interpretation first, then the flipped one.
 var rows: [(Int, Int, String)] = []
-if let crop = cg.cropping(to: CGRect(x: x, y: y, width: w, height: h)) {
+if x == 0 && y == 0 && w >= cg.width && h >= cg.height {
+    rows = recognize(cg)
+} else if let crop = cg.cropping(to: CGRect(x: x, y: y, width: w, height: h)) {
     rows = recognize(crop)
 }
 if rows.isEmpty, let crop = cg.cropping(to: CGRect(x: x, y: cg.height - y - h, width: w, height: h)) {

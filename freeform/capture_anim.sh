@@ -151,8 +151,10 @@ APPLESCRIPT
 
 dismiss_icloud() {
   # On a fresh profile an "Enable iCloud Syncing?" prompt can appear after
-  # onboarding. Its "Not Now" button is at 512,441; the AX name is "Not Now".
-  local i
+  # onboarding. Click its AX "Not Now" button; if the sheet is not exposed,
+  # find its 260x188 window and click the lower button. Do not use a fixed
+  # coordinate: the prompt moves, and the upper button opens System Settings.
+  local i g x y w h
   for i in 1 2 3; do
     osascript <<'APPLESCRIPT' >/dev/null 2>&1
 tell application "System Events" to tell process "Freeform"
@@ -161,12 +163,21 @@ tell application "System Events" to tell process "Freeform"
   on error
     try
       click button "Not Now" of sheet 1 of front window
+    on error
+      try
+        click button 2 of sheet 1 of front window
+      end try
     end try
   end try
 end tell
 APPLESCRIPT
-    click 512 441
-    sleep 1.4
+    sleep 1.0
+    g=$("$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=240 && a[3]<=300 && a[4]>=160 && a[4]<=220) {print $5; exit}}')
+    if [ -n "$g" ]; then
+      IFS=, read -r x y w h <<< "$g"
+      click $((x + w / 2)) $((y + h - 25))
+      sleep 1.0
+    fi
   done
 }
 cleanup_objects() {
@@ -230,8 +241,10 @@ rec() {
 # ---------------------------------------------------------------- prepare
 echo "=== PREPARE ==="
 open -a Freeform
-sleep 4
-click $((SW/2)) $((SH-95)); sleep 3
+sleep 5
+# The Welcome card fills the screen and its Continue button sits near the
+# bottom edge; SH-95 (the old guess) lands above the button and does nothing.
+click $((SW/2)) $((SH-52)); sleep 2.5
 dismiss_onboarding
 dismiss_icloud
 click 700 300; sleep 0.8
@@ -276,6 +289,14 @@ sleep 1.0
 sleep 15
 dismiss_onboarding
 dismiss_icloud
+# Retry the title in case a late onboarding card swallowed the first edit.
+click 700 300; sleep 0.4
+click 330 57; sleep 1.0
+osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
+osascript -e 'tell application "System Events" to keystroke "Freeform Demo"' >/dev/null 2>&1
+sleep 0.3
+osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
+sleep 1.0
 "$TOOLS/uiclick" move 850 560; sleep 1.0
 
 # ---------------------------------------------------------------- actions
@@ -465,9 +486,6 @@ cleanup_objects
 rec Insert_Table 4 act_table
 cleanup_objects
 
-rec Drawing_Stroke 4 act_drawing
-cleanup_objects
-
 rec Sidebar_Toggle 4 act_sidebar
 normalize_window
 
@@ -507,6 +525,9 @@ esc2
 
 rec Theme_Switch 7 act_theme
 normalize_window
+
+# Drawing is last: Freeform keeps the drawing toolbar open after the clip.
+rec Drawing_Stroke 4 act_drawing
 
 defaults write com.apple.screencapture showCursor -bool false >/dev/null 2>&1 || true
 echo "=== ANIM DONE $(date -u) ==="

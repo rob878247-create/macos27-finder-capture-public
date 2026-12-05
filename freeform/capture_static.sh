@@ -410,8 +410,10 @@ APPLESCRIPT
 
 dismiss_icloud() {
   # On a fresh profile an "Enable iCloud Syncing?" prompt can appear after
-  # onboarding. Its "Not Now" button is at 512,441; the AX name is "Not Now".
-  local i
+  # onboarding. Click its AX "Not Now" button; if the sheet is not exposed,
+  # find its 260x188 window and click the lower button. Do not use a fixed
+  # coordinate: the prompt moves, and the upper button opens System Settings.
+  local i g x y w h
   for i in 1 2 3; do
     osascript <<'APPLESCRIPT' >/dev/null 2>&1
 tell application "System Events" to tell process "Freeform"
@@ -420,12 +422,21 @@ tell application "System Events" to tell process "Freeform"
   on error
     try
       click button "Not Now" of sheet 1 of front window
+    on error
+      try
+        click button 2 of sheet 1 of front window
+      end try
     end try
   end try
 end tell
 APPLESCRIPT
-    click 512 441
-    sleep 1.4
+    sleep 1.0
+    g=$("$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=240 && a[3]<=300 && a[4]>=160 && a[4]<=220) {print $5; exit}}')
+    if [ -n "$g" ]; then
+      IFS=, read -r x y w h <<< "$g"
+      click $((x + w / 2)) $((y + h - 25))
+      sleep 1.0
+    fi
   done
 }
 insert_text() {
@@ -490,8 +501,10 @@ PY
 # ---------------------------------------------------------------- prepare
 echo "=== PREPARE ==="
 open -a Freeform
-sleep 4
-click $((SW/2)) $((SH-95)); sleep 3
+sleep 5
+# The Welcome card fills the screen and its Continue button sits near the
+# bottom edge; SH-95 (the old guess) lands above the button and does nothing.
+click $((SW/2)) $((SH-52)); sleep 2.5
 dismiss_onboarding
 dismiss_icloud
 click 700 300; sleep 0.8
@@ -525,6 +538,15 @@ sleep 1.0
 sleep 15
 dismiss_onboarding
 dismiss_icloud
+# Retry the title in case a late onboarding card swallowed the first edit.
+show_sidebar
+click 700 300; sleep 0.4
+click 330 57; sleep 1.0
+osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
+osascript -e 'tell application "System Events" to keystroke "Freeform Demo"' >/dev/null 2>&1
+sleep 0.3
+osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
+sleep 1.0
 # sample image for the image states
 make_sample_image
 shot 03_Windows Board_Empty win
@@ -572,20 +594,6 @@ osascript -e 'tell application "System Events" to keystroke "w" using command do
 sleep 1.4
 show_sidebar
 normalize_window
-
-# drawing tools
-menu_click Insert "Drawing"; sleep 1.2
-shot 03_Windows Board_Drawing_Tools win
-drag 430 300 650 470; sleep 0.8
-shot 03_Windows Board_Drawing_Stroke win
-# remove the stroke while drawing mode is still active, then leave the mode
-osascript -e 'tell application "System Events" to keystroke "z" using command down' >/dev/null 2>&1
-sleep 0.6
-osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
-sleep 0.4
-esc; sleep 0.5
-menu_click Insert "Drawing"; sleep 0.6
-cleanup_objects
 
 # full screen
 menu_click View "Enter Full Screen"; sleep 2.5
@@ -891,6 +899,18 @@ menu_click Help "What’s New in Freeform"; sleep 2.2
 shot 04_Dialogs Whats_New dialog
 close_card
 esc2
+
+# drawing tools (last: Freeform keeps the drawing toolbar open, so capturing
+# these before the other states would leave the toolbar in every later shot)
+menu_click Insert "Drawing"; sleep 1.2
+shot 03_Windows Board_Drawing_Tools win
+drag 430 300 650 470; sleep 0.8
+shot 03_Windows Board_Drawing_Stroke win
+osascript -e 'tell application "System Events" to keystroke "z" using command down' >/dev/null 2>&1
+sleep 0.6
+osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
+sleep 0.4
+esc; sleep 0.5
 
 echo "=== STATIC DONE $(date -u) ==="
 find "$OUT" -type f | sed "s|$OUT/||" | sort > "$META/files.txt"
