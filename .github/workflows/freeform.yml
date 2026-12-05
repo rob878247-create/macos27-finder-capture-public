@@ -30,6 +30,7 @@ on:
           - probe9
           - probe10
           - probe11
+          - probe12
           - static
           - anim
       theme:
@@ -112,6 +113,11 @@ jobs:
         env:
           THEME: ${{ inputs.theme }}
         run: ./freeform/probe11.sh
+      - name: Probe Freeform welcome and drawing exit
+        if: inputs.mode == 'probe12'
+        env:
+          THEME: ${{ inputs.theme }}
+        run: ./freeform/probe12.sh
       - name: Capture Freeform static states
         if: inputs.mode == 'static'
         env:
