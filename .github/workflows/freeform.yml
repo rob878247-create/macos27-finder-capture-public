@@ -29,6 +29,7 @@ on:
           - probe8
           - probe9
           - probe10
+          - probe11
           - static
           - anim
       theme:
@@ -106,6 +107,11 @@ jobs:
         env:
           THEME: ${{ inputs.theme }}
         run: ./freeform/probe10.sh
+      - name: Probe Freeform onboarding OCR
+        if: inputs.mode == 'probe11'
+        env:
+          THEME: ${{ inputs.theme }}
+        run: ./freeform/probe11.sh
       - name: Capture Freeform static states
         if: inputs.mode == 'static'
         env:
