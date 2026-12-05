@@ -5,6 +5,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$ROOT/.." && pwd)"
 TOOLS="${TOOLS:-$REPO}"
+[ -x "$TOOLS/uiclick" ] || TOOLS="$ROOT/tools"
 OUT="$ROOT/out/probe14"
 META="$ROOT/out/_meta_probe14"
 mkdir -p "$OUT" "$META"

@@ -6,6 +6,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$ROOT/.." && pwd)"
 TOOLS="${TOOLS:-$REPO}"
+[ -x "$TOOLS/uiclick" ] || TOOLS="$ROOT/tools"
 THEME="${THEME:-light}"
 if [ "$THEME" = "dark" ]; then THEME_DIR="Dark"; else THEME_DIR="Light"; fi
 OUT="$ROOT/out/anim/$THEME_DIR"
