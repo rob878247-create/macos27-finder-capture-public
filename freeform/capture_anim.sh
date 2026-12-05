@@ -5,6 +5,7 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$ROOT/.." && pwd)"
+TOOLS="${TOOLS:-$REPO}"
 THEME="${THEME:-light}"
 if [ "$THEME" = "dark" ]; then THEME_DIR="Dark"; else THEME_DIR="Light"; fi
 OUT="$ROOT/out/anim/$THEME_DIR"
@@ -33,10 +34,10 @@ echo "SCREEN ${SW}x${SH}"
 
 esc() { osascript -e 'tell application "System Events" to key code 53' >/dev/null 2>&1; sleep 0.35; }
 esc2() { esc; esc; }
-click() { "$REPO/uiclick" click "$1" "$2" >/dev/null 2>&1; }
-dbl() { "$REPO/uiclick" dblclick "$1" "$2" >/dev/null 2>&1; }
-right() { "$REPO/uiclick" right "$1" "$2" >/dev/null 2>&1; }
-drag() { "$REPO/uiclick" drag "$1" "$2" "$3" "$4" >/dev/null 2>&1; }
+click() { "$TOOLS/uiclick" click "$1" "$2" >/dev/null 2>&1; }
+dbl() { "$TOOLS/uiclick" dblclick "$1" "$2" >/dev/null 2>&1; }
+right() { "$TOOLS/uiclick" right "$1" "$2" >/dev/null 2>&1; }
+drag() { "$TOOLS/uiclick" drag "$1" "$2" "$3" "$4" >/dev/null 2>&1; }
 
 click_button() {
   local label="$1"
@@ -81,11 +82,11 @@ APPLESCRIPT
 }
 close_card() {
   local g x y w h
-  g=$("$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
+  g=$("$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
   [ -z "$g" ] && { esc; sleep 0.4; return; }
   IFS=, read -r x y w h <<< "$g"
   click $((x + w - 85)) $((y + h - 39)); sleep 1.2
-  g=$("$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
+  g=$("$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
   if [ -n "$g" ]; then
     osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
     sleep 1.0
@@ -94,7 +95,8 @@ close_card() {
 }
 cleanup_objects() {
   esc2
-  click 850 560; sleep 0.4
+  osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
+  sleep 0.4
   menu_click Edit "Select All"; sleep 0.4
   menu_click Edit "Delete"; sleep 0.4
   osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
@@ -137,7 +139,7 @@ rec() {
   sleep 0.9
   "$@" >/dev/null 2>&1
   wait $pid
-  "$ROOT/../vidframes" "$dir/clip.mov" "$dir/frames" 24 >/dev/null 2>&1
+  "$TOOLS/vidframes" "$dir/clip.mov" "$dir/frames" 24 >/dev/null 2>&1
   local n
   n=$(find "$dir/frames" -name '*.png' | wc -l | tr -d ' ')
   echo "ANIM $name frames=$n"
@@ -188,7 +190,7 @@ tell application "System Events" to tell process "Freeform"
   delay 0.5
   set p to position of menu item "Shape" of menu 1 of menu bar item "Insert" of menu bar 1
   set s to size of menu item "Shape" of menu 1 of menu bar item "Insert" of menu bar 1
-  do shell script quoted form of "$REPO/uiclick" & " move " & ((item 1 of p) + 40) & " " & ((item 2 of p) + ((item 2 of s) / 2))
+  do shell script quoted form of "$TOOLS/uiclick" & " move " & ((item 1 of p) + 40) & " " & ((item 2 of p) + ((item 2 of s) / 2))
   delay 1.6
   key code 53
   delay 0.2

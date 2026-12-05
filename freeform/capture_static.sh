@@ -5,6 +5,7 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$ROOT/.." && pwd)"
+TOOLS="${TOOLS:-$REPO}"
 THEME="${THEME:-light}"
 if [ "$THEME" = "dark" ]; then THEME_DIR="Dark"; else THEME_DIR="Light"; fi
 OUT="$ROOT/out/collection"
@@ -29,26 +30,26 @@ echo "SCREEN ${SW}x${SH}"
 
 esc() { osascript -e 'tell application "System Events" to key code 53' >/dev/null 2>&1; sleep 0.35; }
 esc2() { esc; esc; }
-click() { "$REPO/uiclick" click "$1" "$2" >/dev/null 2>&1; }
-dbl() { "$REPO/uiclick" dblclick "$1" "$2" >/dev/null 2>&1; }
-right() { "$REPO/uiclick" right "$1" "$2" >/dev/null 2>&1; }
-drag() { "$REPO/uiclick" drag "$1" "$2" "$3" "$4" >/dev/null 2>&1; }
-move() { "$REPO/uiclick" move "$1" "$2" >/dev/null 2>&1; }
+click() { "$TOOLS/uiclick" click "$1" "$2" >/dev/null 2>&1; }
+dbl() { "$TOOLS/uiclick" dblclick "$1" "$2" >/dev/null 2>&1; }
+right() { "$TOOLS/uiclick" right "$1" "$2" >/dev/null 2>&1; }
+drag() { "$TOOLS/uiclick" drag "$1" "$2" "$3" "$4" >/dev/null 2>&1; }
+move() { "$TOOLS/uiclick" move "$1" "$2" >/dev/null 2>&1; }
 
 front_wid() {
-  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {print $1; exit}'
+  "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {print $1; exit}'
 }
 overlay_wid() {
   # Panels and the Content Hub are layer-3 Freeform windows; ordinary dialogs
   # and the board are layer 0. Prefer a large overlay when one is frontmost.
-  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2>=1 && $2<100 {split($5,a,","); if (a[3]>=100 && a[4]>=100) {print $1; exit}}'
+  "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2>=1 && $2<100 {split($5,a,","); if (a[3]>=100 && a[4]>=100) {print $1; exit}}'
 }
 overlay_geom() {
-  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2>=1 && $2<100 {split($5,a,","); if (a[3]>=100 && a[4]>=100) {print $5; exit}}'
+  "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2>=1 && $2<100 {split($5,a,","); if (a[3]>=100 && a[4]>=100) {print $5; exit}}'
 }
 small_geom() {
   # Topmost standalone Freeform dialog/sheet: layer 0, smaller than the board.
-  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]<950 || a[4]<650) {print $5; exit}}'
+  "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]<950 || a[4]<650) {print $5; exit}}'
 }
 front_geom() {
   osascript <<'APPLESCRIPT' 2>/dev/null
@@ -111,7 +112,7 @@ shot() {
       ;;
     none) ;;
   esac
-  "$REPO/winlist" > "$META/winlist_${name}.txt" 2>&1 || true
+  "$TOOLS/winlist" > "$META/winlist_${name}.txt" 2>&1 || true
   echo -e "$area/$THEME_DIR/$name\t$mode\t$geom\t$wid" >> "$META/states.tsv"
   echo "SHOT $area/$name mode=$mode geom=$geom wid=$wid"
 }
@@ -211,13 +212,13 @@ APPLESCRIPT
   sleep 0.6
 }
 cleanup_objects() {
-  # Select everything on the board and delete it. Undo is unreliable after
-  # many operations, so this keeps every state starting from a clean canvas.
+  # Delete the current selection first (works even when a large table covers
+  # the whole canvas), then select and delete anything that is left.
   esc2
-  click 850 560; sleep 0.4
+  osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
+  sleep 0.4
   menu_click Edit "Select All"; sleep 0.4
   menu_click Edit "Delete"; sleep 0.5
-  # fallback for the rare case where the Edit menu items are unavailable
   osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
   sleep 0.2
   osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
@@ -257,13 +258,13 @@ APPLESCRIPT
   sleep 0.7
 }
 library_open() {
-  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $4=="All Boards"' | grep -q .
+  "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $4=="All Boards"' | grep -q .
 }
 ctx() {
   local area="$1" name="$2" sub="${3:-}" idx="${4:-0}"
   local dir="$OUT/$area/$THEME_DIR"
   mkdir -p "$dir"
-  osascript "$ROOT/ff_context_capture.applescript" "$dir/$name" "$REPO" "" "$SW" "$SH" > "$META/ctx_${name}.txt" 2>&1
+  osascript "$ROOT/ff_context_capture.applescript" "$dir/$name" "$TOOLS" "" "$SW" "$SH" > "$META/ctx_${name}.txt" 2>&1
   echo "CTX $area/$name :: $(tail -1 "$META/ctx_${name}.txt" 2>/dev/null)"
   if [ -n "$sub" ] && [ "$idx" -gt 0 ]; then
     for _ in $(seq 1 "$idx"); do
@@ -272,7 +273,7 @@ ctx() {
     done
     osascript -e 'tell application "System Events" to key code 124' >/dev/null 2>&1
     sleep 1.1
-    osascript "$ROOT/ff_context_capture.applescript" "$dir/${name}__${sub}" "$REPO" "$sub" "$SW" "$SH" > "$META/ctx_${name}__${sub}.txt" 2>&1
+    osascript "$ROOT/ff_context_capture.applescript" "$dir/${name}__${sub}" "$TOOLS" "$sub" "$SW" "$SH" > "$META/ctx_${name}__${sub}.txt" 2>&1
     echo "CTXSUB $area/$name/$sub :: $(tail -1 "$META/ctx_${name}__${sub}.txt" 2>/dev/null)"
     osascript -e 'tell application "System Events" to key code 53' >/dev/null 2>&1
     sleep 0.4
@@ -280,11 +281,11 @@ ctx() {
 }
 close_card() {
   local g x y w h
-  g=$("$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
+  g=$("$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
   [ -z "$g" ] && { esc; sleep 0.4; return; }
   IFS=, read -r x y w h <<< "$g"
   click $((x + w - 85)) $((y + h - 39)); sleep 1.2
-  g=$("$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
+  g=$("$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=500) {print $5; exit}}')
   if [ -n "$g" ]; then
     osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
     sleep 1.0
@@ -399,9 +400,9 @@ shot 03_Windows Board_Drawing_Tools win
 drag 430 300 650 470; sleep 0.8
 esc; sleep 0.5
 shot 03_Windows Board_Drawing_Stroke win
-cleanup_objects
-# leave drawing mode so the full-screen state is the normal board
+# leave drawing mode before cleaning up, otherwise Select All only targets strokes
 menu_click Insert "Drawing"; sleep 0.6
+cleanup_objects
 
 # full screen
 menu_click View "Enter Full Screen"; sleep 2.5
@@ -500,13 +501,12 @@ esc2
 # composite board
 echo "=== COMPOSITE BOARD ==="
 insert_sticky
-drag 620 380 250 220
+esc; sleep 0.3
+drag 620 380 330 250
 insert_shape
-drag 620 380 450 230
-insert_table
-drag 620 380 650 230
+drag 620 380 480 250
 insert_image
-drag 620 380 450 480
+drag 620 380 650 450
 esc
 shot 03_Windows Board_With_Objects win
 cleanup_objects
@@ -545,7 +545,7 @@ for x in 406 499 539 579 619; do
   shot 03_Windows "Window_ContentHub_Tab_${x}" dialog
 done
 hub_open() {
-  "$REPO/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2>=1 && $2<100 {split($5,a,","); if (a[3]>=700 && a[4]>=600) {print $1; exit}}'
+  "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2>=1 && $2<100 {split($5,a,","); if (a[3]>=700 && a[4]>=600) {print $1; exit}}'
 }
 for attempt in 1 2 3; do
   [ -z "$(hub_open)" ] && break
