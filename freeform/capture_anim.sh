@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 # Record Freeform UI transitions at 24 fps for one appearance.
 # Usage: THEME=light|dark ./freeform/capture_anim.sh
 # Output: freeform/out/anim/<Light|Dark>/<Name>/{clip.mov,frames/frame_00001.png,...}
@@ -21,6 +21,8 @@ else
   osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false'
 fi
 sleep 1.5
+defaults write com.apple.UniversalAccess reduceMotion -bool false >/dev/null 2>&1 || true
+defaults write com.apple.screencapture showCursor -bool true >/dev/null 2>&1 || true
 defaults write com.apple.dock autohide -bool true >/dev/null 2>&1
 defaults write com.apple.dock show-recents -bool false >/dev/null 2>&1
 killall Dock >/dev/null 2>&1
@@ -95,14 +97,19 @@ close_card() {
 }
 cleanup_objects() {
   esc2
-  osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
-  sleep 0.4
-  menu_click Edit "Select All"; sleep 0.4
-  menu_click Edit "Delete"; sleep 0.4
-  osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
   sleep 0.2
   osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
-  sleep 0.4
+  sleep 0.3
+  click 850 560; sleep 0.3
+  osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
+  sleep 0.35
+  osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
+  sleep 0.5
+  click 850 560; sleep 0.25
+  osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
+  sleep 0.3
+  osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
+  sleep 0.5
   esc2
 }
 menu_click() {
@@ -171,7 +178,6 @@ sleep 0.3
 osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
 sleep 1.0
 normalize_window
-screencapture -x -R100,100,260,180 /tmp/ff_sample.png >/dev/null 2>&1 || true
 
 # ---------------------------------------------------------------- actions
 act_menu_file() {
@@ -221,7 +227,9 @@ act_drawing() {
   drag 430 300 650 470
   sleep 1.0
   esc
-  menu_click Insert "Drawing"; sleep 0.4
+  sleep 0.5
+  osascript -e 'tell application "System Events" to keystroke "z" using command down' >/dev/null 2>&1
+  sleep 0.8
 }
 act_sidebar() {
   osascript <<'APPLESCRIPT' >/dev/null 2>&1
@@ -256,17 +264,31 @@ act_zoom() {
   sleep 1.0
   osascript -e 'tell application "System Events" to keystroke "0" using command down' >/dev/null 2>&1
 }
+library_open() {
+  "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $4=="All Boards"' | grep -q .
+}
+open_board_from_library() {
+  dbl 400 220; sleep 2.0
+  if library_open; then
+    osascript -e 'tell application "System Events" to keystroke "o" using command down' >/dev/null 2>&1
+    sleep 1.6
+  fi
+  if library_open; then
+    click 400 220; sleep 0.4
+    osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
+    sleep 1.6
+  fi
+  esc; sleep 0.5
+}
 act_library() {
   click 278 57; sleep 1.8
-  dbl 400 220; sleep 1.6
-  esc; sleep 0.6
+  open_board_from_library
 }
 act_library_views() {
   click 278 57; sleep 1.6
   click 651 57; sleep 1.2
   click 611 57; sleep 1.2
-  dbl 400 220; sleep 1.6
-  esc; sleep 0.6
+  open_board_from_library
 }
 act_tab() {
   menu_click View "Show Tab Bar"; sleep 0.8
@@ -290,6 +312,7 @@ act_colors() {
   close_panel "Colors"
 }
 act_scene() {
+  click 700 300; sleep 0.4
   menu_sub View Scenes "Add Scene"; sleep 1.6
   click 512 422; sleep 1.4
   click 460 673; sleep 1.0
@@ -351,10 +374,10 @@ rec Zoom_In_Out 4 act_zoom
 osascript -e 'tell application "System Events" to keystroke "0" using command down' >/dev/null 2>&1
 sleep 0.5
 
-rec Library_Open_Close 6 act_library
+rec Library_Open_Close 9 act_library
 normalize_window
 
-rec Library_View_Switch 8 act_library_views
+rec Library_View_Switch 11 act_library_views
 normalize_window
 
 rec Tab_New 5 act_tab
@@ -384,6 +407,7 @@ esc2
 rec Theme_Switch 7 act_theme
 normalize_window
 
+defaults write com.apple.screencapture showCursor -bool false >/dev/null 2>&1 || true
 echo "=== ANIM DONE $(date -u) ==="
 find "$OUT" -type f | sed "s|$OUT/||" | sort > "$META/files.txt"
 find "$OUT" -name 'frame_*.png' | wc -l

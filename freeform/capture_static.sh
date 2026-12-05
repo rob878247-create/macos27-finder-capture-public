@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 # Capture the complete Freeform static state set for one appearance.
 # Usage: THEME=light|dark ./freeform/capture_static.sh
 # Output: freeform/out/collection/<area>/<Light|Dark>/...
@@ -94,6 +94,9 @@ shot() {
       ;;
     dialog)
       geom=$(overlay_geom)
+      if [ -z "$geom" ]; then
+        geom=$(sheet_geom)
+      fi
       if [ -n "$geom" ]; then
         screencapture -x -R"$geom" "$dir/${name}.png" 2>/dev/null || true
       else
@@ -212,15 +215,21 @@ APPLESCRIPT
   sleep 0.6
 }
 cleanup_objects() {
-  # Delete the current selection first (works even when a large table covers
-  # the whole canvas), then select and delete anything that is left.
+  # Escape any edit/drawing mode, delete the current selection, then select all
+  # on the canvas and delete again. Direct keyboard commands are more reliable
+  # than menu clicks right after a context menu closes.
   esc2
-  osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
-  sleep 0.4
-  menu_click Edit "Select All"; sleep 0.4
-  menu_click Edit "Delete"; sleep 0.5
-  osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
   sleep 0.2
+  osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
+  sleep 0.3
+  click 850 560; sleep 0.3
+  osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
+  sleep 0.35
+  osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
+  sleep 0.5
+  click 850 560; sleep 0.25
+  osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
+  sleep 0.3
   osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
   sleep 0.5
   esc2
@@ -260,23 +269,60 @@ APPLESCRIPT
 library_open() {
   "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $4=="All Boards"' | grep -q .
 }
+sub_open() {
+  # Open a context submenu by OCR-matching its label and hovering the row.
+  # Freeform context menus are layer-101 windows without AX items, so this is
+  # the only reliable way to target a submenu by name.
+  local base="$1" sub="$2"
+  local geom
+  geom=$("$TOOLS/winlist" --menus Freeform 2>/dev/null | head -1)
+  [ -z "$geom" ] && { echo "SUBGEOM none for $sub"; return; }
+  IFS=, read -r rx ry rw rh <<< "$geom"
+  local ow=$((rw + 16)) oh=$((rh + 16))
+  local ocr="$META/ocr_$(basename "$base").txt"
+  "$TOOLS/menutext" "${base}.png" 0 0 "$ow" "$oh" > "$ocr" 2>/dev/null
+  local hit
+  hit=$(awk -F'\t' -v want="$sub" '
+    { t=$3; gsub(/^[^A-Za-z0-9]+/, "", t); gsub(/[^A-Za-z0-9]+$/, "", t) }
+    tolower(t)==tolower(want) { print; found=1; exit }
+    !pre && index(tolower(t), tolower(want))==1 { pre=$0 }
+    !inc && index(tolower(t), tolower(want))>0 { inc=$0 }
+    END { if (!found) { if (pre) print pre; else if (inc) print inc } }
+  ' "$ocr")
+  if [ -z "$hit" ]; then
+    echo "SUBROW none for $sub"
+    sed 's/^/OCR /' "$ocr" >> "$META/ctx_sub.log"
+    return
+  fi
+  local hx hy
+  hx=$(printf '%s' "$hit" | cut -f1)
+  hy=$(printf '%s' "$hit" | cut -f2)
+  hx=$((rx - 8 + hx)); hy=$((ry - 8 + hy))
+  local dy rect2 x2 y2 w2 h2 slug
+  for dy in 0 -6 6 -12 12 -18 18; do
+    "$TOOLS/uiclick" move "$hx" "$((hy + dy))" >/dev/null 2>&1
+    sleep 1.3
+    rect2=$("$TOOLS/winlist" --menus Freeform 2>/dev/null | head -1)
+    [ -z "$rect2" ] && continue
+    IFS=, read -r x2 y2 w2 h2 <<< "$rect2"
+    if [ "$w2" -gt $((rw + 20)) ] || [ $((w2 * h2)) -gt $((rw * rh + 4000)) ]; then
+      slug=$(printf '%s' "$sub" | tr ' ,/' '___')
+      screencapture -x "${base}__${slug}_full.png"
+      screencapture -x -R"$((x2 - 8)),$((y2 - 8)),$((w2 + 16)),$((h2 + 16))" "${base}__${slug}.png"
+      echo "SUBOK $sub dy=$dy"
+      return
+    fi
+  done
+  echo "SUBNOSUB $sub"
+}
 ctx() {
   local area="$1" name="$2" sub="${3:-}" idx="${4:-0}"
   local dir="$OUT/$area/$THEME_DIR"
   mkdir -p "$dir"
   osascript "$ROOT/ff_context_capture.applescript" "$dir/$name" "$TOOLS" "" "$SW" "$SH" > "$META/ctx_${name}.txt" 2>&1
   echo "CTX $area/$name :: $(tail -1 "$META/ctx_${name}.txt" 2>/dev/null)"
-  if [ -n "$sub" ] && [ "$idx" -gt 0 ]; then
-    for _ in $(seq 1 "$idx"); do
-      osascript -e 'tell application "System Events" to key code 125' >/dev/null 2>&1
-      sleep 0.12
-    done
-    osascript -e 'tell application "System Events" to key code 124' >/dev/null 2>&1
-    sleep 1.1
-    osascript "$ROOT/ff_context_capture.applescript" "$dir/${name}__${sub}" "$TOOLS" "$sub" "$SW" "$SH" > "$META/ctx_${name}__${sub}.txt" 2>&1
-    echo "CTXSUB $area/$name/$sub :: $(tail -1 "$META/ctx_${name}__${sub}.txt" 2>/dev/null)"
-    osascript -e 'tell application "System Events" to key code 53' >/dev/null 2>&1
-    sleep 0.4
+  if [ -n "$sub" ]; then
+    sub_open "$dir/$name" "$sub"
   fi
 }
 close_card() {
@@ -318,6 +364,38 @@ insert_image() {
   osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
   sleep 1.5
 }
+make_sample_image() {
+  # A clean gradient sample (no UI screenshot) for image states.
+  python3 - <<'PY'
+import struct, zlib
+w, h = 520, 360
+rows = []
+for y in range(h):
+    row = bytearray([0])
+    for x in range(w):
+        t = (x / (w - 1) + y / (h - 1)) / 2
+        r = int(58 + 120 * t)
+        g = int(96 + 90 * (1 - t))
+        b = int(200 + 55 * t)
+        dx, dy = x - w * 0.68, y - h * 0.34
+        d = (dx * dx + dy * dy) ** 0.5
+        if d < 78:
+            a = 0.85 * (1 - d / 78)
+            r = int(r * (1 - a) + 255 * a)
+            g = int(g * (1 - a) + 255 * a)
+            b = int(b * (1 - a) + 255 * a)
+        row += bytes((r, g, b))
+    rows.append(bytes(row))
+raw = b"".join(rows)
+def chunk(t, d):
+    return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+png = (b"\x89PNG\r\n\x1a\n"
+       + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+       + chunk(b"IDAT", zlib.compress(raw, 9))
+       + chunk(b"IEND", b""))
+open("/tmp/ff_sample.png", "wb").write(png)
+PY
+}
 
 # ---------------------------------------------------------------- prepare
 echo "=== PREPARE ==="
@@ -347,7 +425,7 @@ sleep 1.0
 close_card
 normalize_window
 # sample image for the image states
-screencapture -x -R100,100,260,180 /tmp/ff_sample.png >/dev/null 2>&1 || true
+make_sample_image
 shot 03_Windows Board_Empty win
 echo "PREPARE DONE"
 
@@ -400,7 +478,9 @@ shot 03_Windows Board_Drawing_Tools win
 drag 430 300 650 470; sleep 0.8
 esc; sleep 0.5
 shot 03_Windows Board_Drawing_Stroke win
-# leave drawing mode before cleaning up, otherwise Select All only targets strokes
+# remove the stroke with Undo, then leave drawing mode before cleaning up
+osascript -e 'tell application "System Events" to keystroke "z" using command down' >/dev/null 2>&1
+sleep 0.6
 menu_click Insert "Drawing"; sleep 0.6
 cleanup_objects
 
@@ -453,7 +533,7 @@ cleanup_objects
 insert_shape
 shot 03_Windows Board_Shape_Selected win
 right 620 380; sleep 0.9
-ctx 02_Context Shape
+ctx 02_Context Shape "Change Shape"
 esc2
 cleanup_objects
 
@@ -466,7 +546,7 @@ ctx 02_Context Text_Box
 esc2
 dbl 620 382; sleep 0.8
 right 620 382; sleep 0.9
-ctx 02_Context Text_Editing AutoFill 4
+ctx 02_Context Text_Editing AutoFill
 esc2
 cleanup_objects
 
@@ -484,7 +564,7 @@ cleanup_objects
 insert_image
 shot 03_Windows Board_Image_Selected win
 right 620 380; sleep 0.9
-ctx 02_Context Image
+ctx 02_Context Image "Resize to Fit Content"
 esc2
 cleanup_objects
 
@@ -501,11 +581,15 @@ esc2
 # composite board
 echo "=== COMPOSITE BOARD ==="
 insert_sticky
-esc; sleep 0.3
+esc; sleep 0.5
 drag 620 380 330 250
+sleep 0.4
 insert_shape
+esc; sleep 0.5
 drag 620 380 480 250
+sleep 0.4
 insert_image
+esc; sleep 0.5
 drag 620 380 650 450
 esc
 shot 03_Windows Board_With_Objects win
@@ -513,6 +597,7 @@ cleanup_objects
 
 # scenes
 echo "=== SCENES ==="
+click 700 300; sleep 0.4
 menu_sub View Scenes "Add Scene"; sleep 1.6
 shot 04_Dialogs Board_Empty_Scene dialog
 click 512 422; sleep 1.8
@@ -607,10 +692,9 @@ click 184 57; sleep 1.6
 shot 04_Dialogs Library_NewFolder_Dialog dialog
 click_button "Cancel"; sleep 0.8
 esc; sleep 0.6
-# card context + Move to submenu
-click 380 340; sleep 0.5
-right 380 340; sleep 1.0
-ctx 02_Context Library_Card Move_to 3
+# card context + Move to submenu (right-click the card thumbnail)
+right 400 220; sleep 1.0
+ctx 02_Context Library_Card Move_to
 esc2
 # tab bar in library
 osascript -e 'tell application "System Events" to keystroke "t" using command down' >/dev/null 2>&1
@@ -625,14 +709,14 @@ sleep 1.2
 right 100 120; sleep 0.9
 ctx 02_Context Library_Sidebar
 esc2
-# back to board
-dbl 380 340; sleep 2.2
+# back to board (double-click the card thumbnail)
+dbl 400 220; sleep 2.2
 if library_open; then
   osascript -e 'tell application "System Events" to keystroke "o" using command down' >/dev/null 2>&1
   sleep 1.8
 fi
 if library_open; then
-  click 380 340; sleep 0.4
+  click 400 220; sleep 0.4
   osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
   sleep 1.8
 fi
@@ -643,7 +727,8 @@ echo "=== STATIC BODY DONE ==="
 
 # ---------------------------------------------------------------- menus
 echo "=== MENUS CLEAN BOARD ==="
-esc2
+cleanup_objects
+click 700 300; sleep 0.5
 MB="$OUT/01_MenuBar/$THEME_DIR"
 mkdir -p "$MB"
 for m in Apple Freeform File Edit Insert Format Arrange View Window Help; do
