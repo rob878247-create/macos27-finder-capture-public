@@ -300,11 +300,23 @@ sub_open() {
   "$TOOLS/menutext" "${base}.png" 0 0 "$ow" "$oh" > "$ocr" 2>/dev/null
   local hit
   hit=$(awk -F'\t' -v want="$want" '
-    { t=$3; gsub(/^[^A-Za-z0-9]+/, "", t); gsub(/[^A-Za-z0-9]+$/, "", t) }
-    tolower(t)==tolower(want) { print; found=1; exit }
-    !pre && index(tolower(t), tolower(want))==1 { pre=$0 }
-    !inc && index(tolower(t), tolower(want))>0 { inc=$0 }
-    END { if (!found) { if (pre) print pre; else if (inc) print inc } }
+    function norm(s,  t) {
+      t = tolower(s)
+      # Common Vision confusions on small UI text.
+      gsub(/9/, "g", t); gsub(/0/, "o", t); gsub(/1/, "l", t)
+      gsub(/5/, "s", t); gsub(/4/, "a", t); gsub(/8/, "b", t)
+      gsub(/[^a-z0-9]+/, "", t)
+      return t
+    }
+    {
+      t = norm($3); w = norm(want)
+      if (t == w) { print; found = 1; exit }
+      if (!pre && index(t, w) == 1) pre = $0
+      if (!inc && index(t, w) > 0) inc = $0
+      # OCR often drops the first letter(s), e.g. "ove to" / "eto" for "Move to".
+      if (!suf && length(t) >= 3 && index(w, t) > 0) suf = $0
+    }
+    END { if (!found) { if (pre) print pre; else if (inc) print inc; else if (suf) print suf } }
   ' "$ocr")
   if [ -z "$hit" ]; then
     echo "SUBROW none for $sub"
