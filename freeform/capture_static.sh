@@ -51,6 +51,19 @@ small_geom() {
   # Topmost standalone Freeform dialog/sheet: layer 0, smaller than the board.
   "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]<950 || a[4]<650) {print $5; exit}}'
 }
+wait_small_geom() {
+  # Wait up to ~5 s for a small dialog/sheet to appear, then print its geometry.
+  local i g
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    g=$(small_geom)
+    if [ -n "$g" ]; then
+      printf '%s' "$g"
+      return
+    fi
+    sleep 0.4
+  done
+  printf ''
+}
 front_geom() {
   osascript <<'APPLESCRIPT' 2>/dev/null
 tell application "System Events" to tell process "Freeform"
@@ -278,7 +291,8 @@ sub_open() {
   geom=$("$TOOLS/winlist" --menus Freeform 2>/dev/null | head -1)
   [ -z "$geom" ] && { echo "SUBGEOM none for $sub"; return; }
   IFS=, read -r rx ry rw rh <<< "$geom"
-  local ow=$((rw + 16)) oh=$((rh + 16))
+  # ff_context_capture crops exactly the layer-101 bounds (no padding).
+  local ow=$rw oh=$rh
   local ocr="$META/ocr_$(basename "$base").txt"
   "$TOOLS/menutext" "${base}.png" 0 0 "$ow" "$oh" > "$ocr" 2>/dev/null
   local hit
@@ -297,7 +311,7 @@ sub_open() {
   local hx hy
   hx=$(printf '%s' "$hit" | cut -f1)
   hy=$(printf '%s' "$hit" | cut -f2)
-  hx=$((rx - 8 + hx)); hy=$((ry - 8 + hy))
+  hx=$((rx + hx)); hy=$((ry + hy))
   local dy rect2 x2 y2 w2 h2 slug
   for dy in 0 -6 6 -12 12 -18 18; do
     "$TOOLS/uiclick" move "$hx" "$((hy + dy))" >/dev/null 2>&1
@@ -498,11 +512,13 @@ normalize_window
 menu_click Insert "Drawing"; sleep 1.2
 shot 03_Windows Board_Drawing_Tools win
 drag 430 300 650 470; sleep 0.8
-esc; sleep 0.5
 shot 03_Windows Board_Drawing_Stroke win
-# remove the stroke with Undo, then leave drawing mode before cleaning up
+# remove the stroke while drawing mode is still active, then leave the mode
 osascript -e 'tell application "System Events" to keystroke "z" using command down' >/dev/null 2>&1
 sleep 0.6
+osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
+sleep 0.4
+esc; sleep 0.5
 menu_click Insert "Drawing"; sleep 0.6
 cleanup_objects
 
@@ -620,9 +636,10 @@ cleanup_objects
 # scenes
 echo "=== SCENES ==="
 click 700 300; sleep 0.4
-menu_sub View Scenes "Add Scene"; sleep 1.6
+menu_sub View Scenes "Add Scene"; sleep 1.0
+wait_small_geom >/dev/null
 shot 04_Dialogs Board_Empty_Scene dialog
-click 512 422; sleep 1.8
+click_button "Add Scene"; sleep 1.8
 shot 03_Windows Board_Scene_Added win
 click 460 673; sleep 1.4
 shot 03_Windows Board_Scene_Navigator win
@@ -723,8 +740,8 @@ click 184 57; sleep 1.6
 shot 04_Dialogs Library_NewFolder_Dialog dialog
 click_button "Cancel"; sleep 0.8
 esc; sleep 0.6
-# card context + Move to submenu (right-click the card thumbnail)
-right 400 220; sleep 1.0
+# card context + Move to submenu (right-click the card title area)
+right 380 340; sleep 1.0
 ctx 02_Context Library_Card Move_to
 esc2
 # tab bar in library
@@ -740,14 +757,14 @@ sleep 1.2
 right 100 120; sleep 0.9
 ctx 02_Context Library_Sidebar
 esc2
-# back to board (double-click the card thumbnail)
-dbl 400 220; sleep 2.2
+# back to board (double-click the card title area)
+dbl 380 340; sleep 2.2
 if library_open; then
   osascript -e 'tell application "System Events" to keystroke "o" using command down' >/dev/null 2>&1
   sleep 1.8
 fi
 if library_open; then
-  click 400 220; sleep 0.4
+  click 380 340; sleep 0.4
   osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
   sleep 1.8
 fi
