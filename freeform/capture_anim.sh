@@ -153,12 +153,12 @@ cleanup_objects() {
   sleep 0.2
   osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
   sleep 0.3
-  click 850 560; sleep 0.3
+  click 250 620; sleep 0.3
   osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
   sleep 0.35
   osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
   sleep 0.5
-  click 850 560; sleep 0.25
+  click 250 620; sleep 0.25
   osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
   sleep 0.3
   osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
