@@ -417,6 +417,17 @@ PY
 echo "=== PREPARE ==="
 open -a Freeform
 sleep 5
+# First-run Welcome takeover: a Freeform window with an empty title, layer 8,
+# roughly 930x729. Capture it before dismissing it.
+wg=$(welcome_geom)
+if [ -n "$wg" ]; then
+  wdir="$OUT/03_Windows/$THEME_DIR"; mkdir -p "$wdir"
+  screencapture -x "$wdir/Onboarding_Welcome.full.png"
+  screencapture -x -R"$wg" "$wdir/Onboarding_Welcome.png" 2>/dev/null || true
+  "$TOOLS/winlist" > "$META/winlist_Onboarding_Welcome.txt" 2>&1 || true
+  echo -e "03_Windows/$THEME_DIR/Onboarding_Welcome\twin\t$wg\t" >> "$META/states.tsv"
+  echo "SHOT 03_Windows/Onboarding_Welcome mode=win geom=$wg wid="
+fi
 dismiss_welcome
 dismiss_onboarding
 dismiss_icloud
