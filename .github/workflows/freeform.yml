@@ -28,6 +28,7 @@ on:
           - probe7
           - probe8
           - probe9
+          - probe10
           - static
           - anim
       theme:
@@ -100,6 +101,11 @@ jobs:
         env:
           THEME: ${{ inputs.theme }}
         run: ./freeform/probe9.sh
+      - name: Probe Freeform title rename
+        if: inputs.mode == 'probe10'
+        env:
+          THEME: ${{ inputs.theme }}
+        run: ./freeform/probe10.sh
       - name: Capture Freeform static states
         if: inputs.mode == 'static'
         env:
