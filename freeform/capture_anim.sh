@@ -148,6 +148,27 @@ APPLESCRIPT
     [ -z "$g" ] && break
   done
 }
+
+dismiss_icloud() {
+  # On a fresh profile an "Enable iCloud Syncing?" prompt can appear after
+  # onboarding. Its "Not Now" button is at 512,441; the AX name is "Not Now".
+  local i
+  for i in 1 2 3; do
+    osascript <<'APPLESCRIPT' >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  try
+    click button "Not Now" of front window
+  on error
+    try
+      click button "Not Now" of sheet 1 of front window
+    end try
+  end try
+end tell
+APPLESCRIPT
+    click 512 441
+    sleep 1.4
+  done
+}
 cleanup_objects() {
   esc2
   sleep 0.2
@@ -212,6 +233,7 @@ open -a Freeform
 sleep 4
 click $((SW/2)) $((SH-95)); sleep 3
 dismiss_onboarding
+dismiss_icloud
 click 700 300; sleep 0.8
 click $((SW/2)) 443; sleep 1.4
 esc2
@@ -234,6 +256,7 @@ normalize_window
 # A delayed What's New card can still appear after the first dismissal; make
 # sure the board is unobstructed before the first clip starts.
 dismiss_onboarding
+dismiss_icloud
 "$TOOLS/uiclick" move 850 560; sleep 1.0
 
 # ---------------------------------------------------------------- actions
