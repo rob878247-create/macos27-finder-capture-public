@@ -366,12 +366,12 @@ APPLESCRIPT
   g=$(card_geom)
   if [ -n "$g" ]; then
     IFS=, read -r x y w h <<< "$g"
-    click $((x + w - 85)) $((y + h - 39)); sleep 1.0
+    click $((x + w - 85)) $((y + h - 25)); sleep 1.0
     g=$(card_geom)
   fi
   if [ -n "$g" ]; then
     IFS=, read -r x y w h <<< "$g"
-    click $((x + w / 2)) $((y + h - 39)); sleep 1.0
+    click $((x + w / 2)) $((y + h - 25)); sleep 1.0
   fi
   esc; sleep 0.4
 }
@@ -395,11 +395,11 @@ APPLESCRIPT
     g=$(card_geom)
     if [ -n "$g" ]; then
       IFS=, read -r x y w h <<< "$g"
-      click $((x + w - 85)) $((y + h - 39)); sleep 1.0
+      click $((x + w - 85)) $((y + h - 25)); sleep 1.0
       g=$(card_geom)
       if [ -n "$g" ]; then
         IFS=, read -r x y w h <<< "$g"
-        click $((x + w / 2)) $((y + h - 39)); sleep 1.0
+        click $((x + w / 2)) $((y + h - 25)); sleep 1.0
       fi
     fi
     sleep 3.0
@@ -520,6 +520,11 @@ osascript -e 'tell application "System Events" to keystroke "Freeform Demo"' >/d
 sleep 0.3
 osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
 sleep 1.0
+# What's New can still arrive tens of seconds after launch. Wait out its
+# timer and re-check before the first state is captured.
+sleep 15
+dismiss_onboarding
+dismiss_icloud
 # sample image for the image states
 make_sample_image
 shot 03_Windows Board_Empty win
