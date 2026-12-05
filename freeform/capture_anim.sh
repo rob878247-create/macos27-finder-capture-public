@@ -95,6 +95,28 @@ close_card() {
   fi
   esc; sleep 0.4
 }
+dismiss_onboarding() {
+  # Welcome and What's New can appear one after another; keep pressing the
+  # frontmost Continue button until no 400-600 pt wide onboarding card is left.
+  local i g
+  for i in 1 2 3 4 5; do
+    osascript <<'APPLESCRIPT' >/dev/null 2>&1
+tell application "System Events" to tell process "Freeform"
+  try
+    click button "Continue" of sheet 1 of front window
+  on error
+    try
+      click button "Continue" of front window
+    end try
+  end try
+end tell
+APPLESCRIPT
+    sleep 1.2
+    g=$("$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=450) {print $5; exit}}')
+    [ -z "$g" ] && break
+    close_card
+  done
+}
 cleanup_objects() {
   esc2
   sleep 0.2
@@ -158,7 +180,7 @@ echo "=== PREPARE ==="
 open -a Freeform
 sleep 4
 click $((SW/2)) $((SH-95)); sleep 3
-click_button "Continue"; sleep 2
+dismiss_onboarding
 click 700 300; sleep 0.8
 click $((SW/2)) 443; sleep 1.4
 esc2
