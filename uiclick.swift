@@ -17,9 +17,10 @@ guard let x = Double(args[2]), let y = Double(args[3]) else {
 let mode = args[1]
 let point = CGPoint(x: x, y: y)
 
-func post(_ type: CGEventType, _ pt: CGPoint, _ button: CGMouseButton, _ flags: CGEventFlags = []) {
+func post(_ type: CGEventType, _ pt: CGPoint, _ button: CGMouseButton, _ flags: CGEventFlags = [], _ clickCount: Int64 = 1) {
     guard let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: pt, mouseButton: button) else { return }
     event.flags = flags
+    event.setIntegerValueField(.mouseEventClickState, value: clickCount)
     event.post(tap: .cghidEventTap)
 }
 
@@ -61,9 +62,9 @@ case "click", "dblclick", "cmdclick", "ctrlclick", "right":
     post(upType, point, button, flags)
     if mode == "dblclick" {
         usleep(90_000)
-        post(downType, point, button, flags)
+        post(downType, point, button, flags, 2)
         usleep(70_000)
-        post(upType, point, button, flags)
+        post(upType, point, button, flags, 2)
     }
     usleep(120_000)
 default:

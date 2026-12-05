@@ -94,10 +94,13 @@ close_card() {
 }
 cleanup_objects() {
   esc2
-  for i in 1 2 3 4 5 6; do
-    osascript -e 'tell application "System Events" to keystroke "z" using command down' >/dev/null 2>&1
-    sleep 0.2
-  done
+  click 850 560; sleep 0.4
+  menu_click Edit "Select All"; sleep 0.4
+  menu_click Edit "Delete"; sleep 0.4
+  osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
+  sleep 0.2
+  osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
+  sleep 0.4
   esc2
 }
 menu_click() {
@@ -286,14 +289,15 @@ act_colors() {
 }
 act_scene() {
   menu_sub View Scenes "Add Scene"; sleep 1.6
-  click 416 673; sleep 1.4
-  click 416 673; sleep 0.6
+  click 512 422; sleep 1.4
+  click 460 673; sleep 1.0
+  click 460 673; sleep 0.4
 }
 act_move_resize() {
   menu_click Insert "Sticky Note"; sleep 1.2
   esc; sleep 0.3
-  drag 501 311 380 300; sleep 1.2
-  drag 380 300 560 420; sleep 1.2
+  drag 620 380 400 300; sleep 1.2
+  drag 499 400 570 470; sleep 1.2
   esc
 }
 act_share() {
@@ -345,37 +349,37 @@ rec Zoom_In_Out 4 act_zoom
 osascript -e 'tell application "System Events" to keystroke "0" using command down' >/dev/null 2>&1
 sleep 0.5
 
-rec Library_Open_Close 4 act_library
+rec Library_Open_Close 6 act_library
 normalize_window
 
-rec Library_View_Switch 4 act_library_views
+rec Library_View_Switch 8 act_library_views
 normalize_window
 
-rec Tab_New 4 act_tab
+rec Tab_New 5 act_tab
 osascript -e 'tell application "System Events" to keystroke "w" using command down' >/dev/null 2>&1
 sleep 1.2
 menu_click View "Hide Tab Bar"; sleep 0.6
 esc2
 
-rec FullScreen_Toggle 4 act_fullscreen
+rec FullScreen_Toggle 6 act_fullscreen
 normalize_window
 
-rec ContentHub_Open_Close 4 act_hub
+rec ContentHub_Open_Close 6 act_hub
 normalize_window
 
 rec Colors_Panel 4 act_colors
 normalize_window
 
-rec Scene_Add 4 act_scene
+rec Scene_Add 6 act_scene
 esc2
 
-rec Object_Move_Resize 4 act_move_resize
+rec Object_Move_Resize 7 act_move_resize
 cleanup_objects
 
 rec Share_Dialog 4 act_share
 esc2
 
-rec Theme_Switch 4 act_theme
+rec Theme_Switch 7 act_theme
 normalize_window
 
 echo "=== ANIM DONE $(date -u) ==="

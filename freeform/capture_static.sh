@@ -215,11 +215,18 @@ cleanup_objects() {
   # many operations, so this keeps every state starting from a clean canvas.
   esc2
   click 850 560; sleep 0.4
+  menu_click Edit "Select All"; sleep 0.4
+  menu_click Edit "Delete"; sleep 0.5
+  # fallback for the rare case where the Edit menu items are unavailable
   osascript -e 'tell application "System Events" to keystroke "a" using command down' >/dev/null 2>&1
-  sleep 0.3
+  sleep 0.2
   osascript -e 'tell application "System Events" to key code 51' >/dev/null 2>&1
   sleep 0.5
   esc2
+}
+select_object() {
+  click 850 560; sleep 0.4
+  click "$1" "$2"; sleep 0.5
 }
 show_sidebar() {
   osascript <<'APPLESCRIPT' >/dev/null 2>&1
@@ -393,6 +400,8 @@ drag 430 300 650 470; sleep 0.8
 esc; sleep 0.5
 shot 03_Windows Board_Drawing_Stroke win
 cleanup_objects
+# leave drawing mode so the full-screen state is the normal board
+menu_click Insert "Drawing"; sleep 0.6
 
 # full screen
 menu_click View "Enter Full Screen"; sleep 2.5
@@ -433,7 +442,7 @@ esc
 echo "=== OBJECTS ==="
 insert_sticky
 esc; sleep 0.4
-click 620 380; sleep 0.5
+select_object 620 380
 shot 03_Windows Board_Sticky_Selected win
 right 620 380; sleep 0.9
 ctx 02_Context Sticky_Note
@@ -449,13 +458,13 @@ cleanup_objects
 
 insert_text
 esc; sleep 0.4
-click 650 433; sleep 0.5
+select_object 620 382
 shot 03_Windows Board_Text_Selected win
-right 650 433; sleep 0.9
+right 620 382; sleep 0.9
 ctx 02_Context Text_Box
 esc2
-dbl 650 433; sleep 0.8
-right 650 433; sleep 0.9
+dbl 620 382; sleep 0.8
+right 620 382; sleep 0.9
 ctx 02_Context Text_Editing AutoFill 4
 esc2
 cleanup_objects
@@ -508,9 +517,9 @@ menu_sub View Scenes "Add Scene"; sleep 1.6
 shot 04_Dialogs Board_Empty_Scene dialog
 click 512 422; sleep 1.8
 shot 03_Windows Board_Scene_Added win
-click 416 673; sleep 1.4
+click 460 673; sleep 1.4
 shot 03_Windows Board_Scene_Navigator win
-click 416 673; sleep 0.8
+click 460 673; sleep 0.8
 esc2
 
 # panels
@@ -596,9 +605,11 @@ esc; sleep 0.6
 # new folder (toolbar button in the library; File > New Folder is disabled here)
 click 184 57; sleep 1.6
 shot 04_Dialogs Library_NewFolder_Dialog dialog
-esc; sleep 1.0
+click_button "Cancel"; sleep 0.8
+esc; sleep 0.6
 # card context + Move to submenu
-right 400 220; sleep 1.0
+click 380 340; sleep 0.5
+right 380 340; sleep 1.0
 ctx 02_Context Library_Card Move_to 3
 esc2
 # tab bar in library
@@ -615,9 +626,15 @@ right 100 120; sleep 0.9
 ctx 02_Context Library_Sidebar
 esc2
 # back to board
-dbl 400 220; sleep 2.2
+dbl 380 340; sleep 2.2
 if library_open; then
-  dbl 400 220; sleep 2.0
+  osascript -e 'tell application "System Events" to keystroke "o" using command down' >/dev/null 2>&1
+  sleep 1.8
+fi
+if library_open; then
+  click 380 340; sleep 0.4
+  osascript -e 'tell application "System Events" to key code 36' >/dev/null 2>&1
+  sleep 1.8
 fi
 normalize_window
 show_sidebar
@@ -646,7 +663,7 @@ esc2
 cleanup_objects
 
 insert_text
-dbl 512 384; sleep 0.6
+dbl 620 382; sleep 0.6
 osascript "$ROOT/ff_menu_capture.applescript" Format "$MB/Format_Text_Editing" normal keep "$SW" "$SH" > "$META/menu_format_text.txt" 2>&1
 esc2
 cleanup_objects
