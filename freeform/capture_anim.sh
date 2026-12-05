@@ -40,6 +40,7 @@ click() { "$TOOLS/uiclick" click "$1" "$2" >/dev/null 2>&1; }
 dbl() { "$TOOLS/uiclick" dblclick "$1" "$2" >/dev/null 2>&1; }
 right() { "$TOOLS/uiclick" right "$1" "$2" >/dev/null 2>&1; }
 drag() { "$TOOLS/uiclick" drag "$1" "$2" "$3" "$4" >/dev/null 2>&1; }
+source "$ROOT/onboarding.sh"
 
 click_button() {
   local label="$1"
@@ -81,104 +82,6 @@ tell application "System Events" to tell process "Freeform"
 end tell
 APPLESCRIPT
   sleep 0.6
-}
-card_geom() {
-  # Onboarding cards are 480 pt wide, standalone layer-0 windows.
-  "$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=400 && a[3]<=600 && a[4]>=450) {print $5; exit}}'
-}
-close_card() {
-  local g x y w h
-  g=$(card_geom)
-  [ -z "$g" ] && { esc; sleep 0.4; return; }
-  # AX Continue works when the card exposes its button; otherwise click the
-  # two button positions used by the Welcome (centred) and What's New (right) cards.
-  osascript <<'APPLESCRIPT' >/dev/null 2>&1
-tell application "System Events" to tell process "Freeform"
-  try
-    click button "Continue" of front window
-  on error
-    try
-      click button "Continue" of sheet 1 of front window
-    end try
-  end try
-end tell
-APPLESCRIPT
-  sleep 1.0
-  g=$(card_geom)
-  if [ -n "$g" ]; then
-    IFS=, read -r x y w h <<< "$g"
-    click $((x + w - 85)) $((y + h - 25)); sleep 1.0
-    g=$(card_geom)
-  fi
-  if [ -n "$g" ]; then
-    IFS=, read -r x y w h <<< "$g"
-    click $((x + w / 2)) $((y + h - 25)); sleep 1.0
-  fi
-  esc; sleep 0.4
-}
-dismiss_onboarding() {
-  # Welcome and What's New can appear several seconds apart. Keep checking
-  # for a card and only stop after a 3 s gap with none on screen.
-  local i g x y w h
-  for i in 1 2 3 4 5 6 7 8; do
-    osascript <<'APPLESCRIPT' >/dev/null 2>&1
-tell application "System Events" to tell process "Freeform"
-  try
-    click button "Continue" of front window
-  on error
-    try
-      click button "Continue" of sheet 1 of front window
-    end try
-  end try
-end tell
-APPLESCRIPT
-    sleep 1.0
-    g=$(card_geom)
-    if [ -n "$g" ]; then
-      IFS=, read -r x y w h <<< "$g"
-      click $((x + w - 85)) $((y + h - 25)); sleep 1.0
-      g=$(card_geom)
-      if [ -n "$g" ]; then
-        IFS=, read -r x y w h <<< "$g"
-        click $((x + w / 2)) $((y + h - 25)); sleep 1.0
-      fi
-    fi
-    sleep 3.0
-    g=$(card_geom)
-    [ -z "$g" ] && break
-  done
-}
-
-dismiss_icloud() {
-  # On a fresh profile an "Enable iCloud Syncing?" prompt can appear after
-  # onboarding. Click its AX "Not Now" button; if the sheet is not exposed,
-  # find its 260x188 window and click the lower button. Do not use a fixed
-  # coordinate: the prompt moves, and the upper button opens System Settings.
-  local i g x y w h
-  for i in 1 2 3; do
-    osascript <<'APPLESCRIPT' >/dev/null 2>&1
-tell application "System Events" to tell process "Freeform"
-  try
-    click button "Not Now" of front window
-  on error
-    try
-      click button "Not Now" of sheet 1 of front window
-    on error
-      try
-        click button 2 of sheet 1 of front window
-      end try
-    end try
-  end try
-end tell
-APPLESCRIPT
-    sleep 1.0
-    g=$("$TOOLS/winlist" 2>/dev/null | awk -F'\t' '$3=="Freeform" && $2==0 {split($5,a,","); if (a[3]>=240 && a[3]<=300 && a[4]>=160 && a[4]<=220) {print $5; exit}}')
-    if [ -n "$g" ]; then
-      IFS=, read -r x y w h <<< "$g"
-      click $((x + w / 2)) $((y + h - 25))
-      sleep 1.0
-    fi
-  done
 }
 cleanup_objects() {
   esc2
@@ -242,9 +145,7 @@ rec() {
 echo "=== PREPARE ==="
 open -a Freeform
 sleep 5
-# The Welcome card fills the screen and its Continue button sits near the
-# bottom edge; SH-95 (the old guess) lands above the button and does nothing.
-click $((SW/2)) $((SH-52)); sleep 2.5
+dismiss_welcome
 dismiss_onboarding
 dismiss_icloud
 click 700 300; sleep 0.8
